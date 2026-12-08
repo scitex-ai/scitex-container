@@ -42,6 +42,9 @@
 
 ## Quick Start
 
+See [container deployment](container/README.md) for the Windows Docker Desktop,
+Linux Apptainer, and Podman setup guides.
+
 
 
 
