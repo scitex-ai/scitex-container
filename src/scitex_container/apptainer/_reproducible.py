@@ -34,7 +34,7 @@ injection); it never reads a consumer's config location.
 
 from __future__ import annotations
 
-import logging
+import scitex_logging as slogging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,7 +52,7 @@ from ._lockgen import (
     read_lock,
 )
 
-logger = logging.getLogger(__name__)
+logger = slogging.getLogger(__name__)
 
 
 class VerifyError(RuntimeError):

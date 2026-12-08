@@ -9,12 +9,12 @@ has no dependency on Django settings or any project-specific config files.
 
 from __future__ import annotations
 
-import logging
+import scitex_logging as slogging
 from pathlib import Path
 
 from scitex_container._compat import supports_return_as
 
-logger = logging.getLogger(__name__)
+logger = slogging.getLogger(__name__)
 
 # TeX Live binary names to bind-mount from the host prefix
 _TEXLIVE_BINS = [

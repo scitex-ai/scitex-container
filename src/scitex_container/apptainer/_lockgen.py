@@ -35,7 +35,7 @@ so a human can read it and ``compare_locks`` can parse it back::
 from __future__ import annotations
 
 import json
-import logging
+import scitex_logging as slogging
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -45,7 +45,7 @@ from scitex_container._compat import supports_return_as
 
 from ._utils import detect_container_cmd
 
-logger = logging.getLogger(__name__)
+logger = slogging.getLogger(__name__)
 
 _SECTIONS = ("pip", "dpkg", "node")
 
