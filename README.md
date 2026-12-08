@@ -287,7 +287,7 @@ snapshot = scitex_container.env_snapshot()
 # snapshot includes: container version, SIF hash, lock files, host packages
 ```
 
->Four Freedoms for Research
+>Four Freedoms for Scientific Research
 >
 >0. The freedom to **run** your research anywhere — your machine, your terms.
 >1. The freedom to **study** how every step works — from raw data to final manuscript.
