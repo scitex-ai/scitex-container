@@ -24,13 +24,13 @@ config.yaml``), it wins over the user-scope file.
 
 from __future__ import annotations
 
-import logging
+import scitex_logging as slogging
 from dataclasses import dataclass
 from pathlib import Path
 
 from scitex_container._compat import supports_return_as
 
-logger = logging.getLogger(__name__)
+logger = slogging.getLogger(__name__)
 
 # Defaults — the single source of truth for "unspecified" behaviour.
 DEFAULT_RETAIN = 10

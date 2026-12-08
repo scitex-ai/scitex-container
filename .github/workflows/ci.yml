@@ -1,0 +1,135 @@
+name: ci
+
+# Keep the existing job names for required GitHub status checks.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "0 7 * * *"
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-check:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 7 * * *'
+    name: import-smoke-on-ubuntu-py3-12
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (no extras)
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e .
+      - name: Import smoke
+        run: .venv/bin/python -c "import scitex_container; print(scitex_container.__version__)"
+
+  test:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 7 * * *'
+    name: pytest-matrix-on-ubuntu-py${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[all,dev]"
+      - name: Run tests
+        run: |
+          pytest tests/ --cov=src/scitex_container --cov-report=xml --cov-report=term
+      - name: Upload coverage to Codecov
+        if: always() && matrix.python-version == '3.12'
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          fail_ci_if_error: false
+
+  sphinx:
+    # Skip when HEAD is the bot's own previous docs auto-commit — breaks
+    # the infinite loop without using `[skip ci]`, which would also
+    # suppress the tag-push and release workflows when the auto-commit
+    # is the most recent commit on develop at release time.
+    if: >-
+      github.event_name != 'schedule' &&
+      !contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package + docs deps
+        run: pip install -e ".[docs]"
+
+      - name: Build Sphinx HTML (warnings fail PRs only)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            sphinx-build -W -b html docs/sphinx docs/sphinx/_build/html
+          else
+            sphinx-build -b html docs/sphinx docs/sphinx/_build/html
+          fi
+
+      - name: Refresh src/scitex_container/_sphinx_html/ (develop push only)
+        # main is PR-only — its _sphinx_html/ bundle arrives via the
+        # develop -> main PR. Direct bot-pushes to main are inhibited
+        # so the branch history stays linear-via-PR.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: |
+          rm -rf src/scitex_container/_sphinx_html
+          cp -rf docs/sphinx/_build/html src/scitex_container/_sphinx_html
+          touch src/scitex_container/_sphinx_html/.nojekyll
+
+      - name: Commit refreshed HTML if it changed (develop push only)
+        continue-on-error: true
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: |
+          if [ -n "$(git status --porcelain src/scitex_container/_sphinx_html)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/scitex_container/_sphinx_html
+            git commit -m "docs(sphinx_html): refresh from CI build"
+            git push
+          fi
+
+  audit:
+    if: github.event_name != 'schedule' || github.event.schedule == '0 8 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package + audit tooling
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run scitex-dev ecosystem audit-all
+        run: scitex-dev ecosystem audit-all scitex-container --path .

@@ -20,6 +20,7 @@ dependencies = [
     "pyyaml",                # reproducible-build config at <root>/config.yaml
     "scitex-dev>=0.11.7",
     "scitex-config>=0.3.0",
+    "scitex-logging>=0.1.0",
 ]
 
 [project.optional-dependencies]
