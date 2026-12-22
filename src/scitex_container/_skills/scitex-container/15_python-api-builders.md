@@ -28,6 +28,9 @@ apptainer.build_exec_args(
     dev_repos: list[dict] | None = None,
     host_mounts: list[dict] | None = None,
     texlive_prefix: str = "",
+    overlay_path: str | Path | None = None,
+    fakeroot: bool = False,
+    network: str = "host",   # or "none", see 21_network-policy.md
 ) -> list[str]
 # Returns ["apptainer", "exec", "--containall", "--cleanenv", "--writable-tmpfs", ...]
 # dev_repos dicts: {"name": str, "host_path": str}
@@ -70,8 +73,15 @@ apptainer.build_instance_start_script(
     dev_repos: list[dict] | None = None,
     host_mounts: list[dict] | None = None,
     texlive_prefix: str = "",
+    overlay_path: str | Path | None = None,
+    fakeroot: bool = False,
+    network: str = "host",   # or "none", see 21_network-policy.md
 ) -> str
 # Returns bash script content for sbatch submission
+
+apptainer.NETWORK_POLICIES  # ("host", "none")
+apptainer.instance_network_status(instance_name: str) -> dict
+apptainer.list_instance_network_status() -> list[dict]
 
 apptainer.build_shell_in_allocation_command(
     job_id: str,

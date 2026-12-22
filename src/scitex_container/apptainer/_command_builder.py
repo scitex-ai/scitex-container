@@ -14,6 +14,10 @@ from pathlib import Path
 
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
+from scitex_container.apptainer._network import (
+    build_none_start_script,
+    network_flags,
+)
 from scitex_container.apptainer._shell_command import (
     _build_shell_command,
     build_shell_in_allocation_command as build_shell_in_allocation_command,
@@ -122,6 +126,7 @@ def build_exec_args(
     texlive_prefix: str = "",
     overlay_path: str | Path | None = None,
     fakeroot: bool = False,
+    network: str = "host",
 ) -> list[str]:
     """Build the ``apptainer exec`` argument list.
 
@@ -162,6 +167,11 @@ def build_exec_args(
     fakeroot : bool
         When ``True``, insert ``--fakeroot`` right after ``exec``
         (before ``--containall``).
+    network : str
+        ``"host"`` (default) shares the host's network. ``"none"`` adds
+        ``--net --network none --dns 127.0.0.1``: loopback only, no name
+        lookup. Any other value raises ``ValueError``. See ``_network``
+        for what ``"none"`` does not cover.
 
     Returns
     -------
@@ -202,6 +212,7 @@ def build_exec_args(
     args += [
         "--cleanenv",
         *write_layer,
+        *network_flags(network),
         "--hostname",
         "scitex-cloud",
         "--env",
@@ -253,6 +264,7 @@ def build_instance_start_script(
     texlive_prefix: str = "",
     overlay_path: str | Path | None = None,
     fakeroot: bool = False,
+    network: str = "host",
 ) -> str:
     """Build a bash script that starts an apptainer instance and keeps it alive.
 
@@ -287,6 +299,11 @@ def build_instance_start_script(
         Passed through to ``build_exec_args`` (``--overlay <path>``).
     fakeroot : bool
         Passed through to ``build_exec_args`` (``--fakeroot``).
+    network : str
+        Passed through to ``build_exec_args``. With ``"none"`` the script
+        checks the network from inside the started instance; unless that
+        passes it prints one ``INSTANCE_FAILED: ...`` line, stops the
+        instance and exits non-zero, without printing ``INSTANCE_READY``.
 
     Returns
     -------
@@ -305,6 +322,7 @@ def build_instance_start_script(
         texlive_prefix=texlive_prefix,
         overlay_path=overlay_path,
         fakeroot=fakeroot,
+        network=network,
     )
     # exec_args = ["apptainer", "exec", "--containall", ..., container_path]
     # For instance start, we need the flags between "exec" and container_path,
@@ -317,6 +335,10 @@ def build_instance_start_script(
         for i, f in enumerate(flags)
         if f != "--pwd" and (i == 0 or flags[i - 1] != "--pwd")
     ]
+    if network == "none":
+        title = f"{instance_name}, User: {username}, Project: {project_slug}"
+        return build_none_start_script(flags, container_path, instance_name, title)
+
     import shlex
 
     flags_str = " ".join(shlex.quote(f) for f in flags)

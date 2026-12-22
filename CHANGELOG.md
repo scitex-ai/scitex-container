@@ -7,6 +7,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Network policy for Apptainer sessions.** `build_exec_args()` and
+  `build_instance_start_script()` accept `network="host"` (default, output
+  unchanged) or `network="none"` (loopback only, no name lookup, no root
+  needed). With `"none"` the start script checks the network from inside the
+  started instance; if that fails or cannot run, it stops the instance and exits
+  non-zero without printing `INSTANCE_READY`.
+- `NETWORK_POLICIES`, exported from the package, lists the supported policies,
+  so a caller can refuse to start when `"none"` is missing.
+- `instance_network_status()`, `list_instance_network_status()` and an
+  `instances` section in `show-status` report the requested policy, whether it
+  was verified at start, and when. Instances started without the option read
+  `unknown`.
+
 ### Fixed
 
 - Route Apptainer/Singularity temporary and cache storage deterministically:
