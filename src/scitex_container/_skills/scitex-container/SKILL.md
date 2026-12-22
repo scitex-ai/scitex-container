@@ -2,7 +2,7 @@
 name: scitex-container
 description: |
   [WHAT] Unified container management for Apptainer/Singularity + Docker — 14 MCP tools for the reproducible-science lifecycle.
-  [WHEN] Use whenever the user asks to "build an Apptainer SIF", "rebuild Docker containers", "snapshot my environment", "rollback to a previous container", "check host container setup", "verify SIF integrity", "install Apptainer on this machine", "create a writable sandbox", "freeze my dependencies with system state", "deploy a container for SLURM/HPC", or mentions SIF, Apptainer, Singularity, Docker compose, Dockerfile, .
+  [WHEN] Use whenever the user asks to "build an Apptainer SIF", "rebuild Docker containers", "snapshot my environment", "rollback to a previous container", "check host container setup", "verify SIF integrity", "install Apptainer on this machine", "create a writable sandbox", "freeze my dependencies with system state", "deploy a container for SLURM/HPC", "run a container without network", or mentions SIF, Apptainer, Singularity, Docker compose, Dockerfile, .
   [HOW] `pip install scitex-container` then `import scitex_container`; see leaf skills for details.
 tags: [scitex-container]
 allowed-tools: mcp__scitex__container_*, mcp__scitex__sandbox_*, mcp__scitex__docker_*, mcp__scitex__host_*
@@ -60,3 +60,4 @@ rule and empirical verification table.
 
 ### Standards
 - [20_environment.md](20_environment.md) — Environment variables
+- [21_network-policy.md](21_network-policy.md) — start a session without network (`network="none"`) and what that does not cover

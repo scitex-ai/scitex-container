@@ -39,7 +39,7 @@ CLI flags  →  ./config.yaml  →  $SCITEX_CONTAINER_CONFIG
 | `host`              | Host-side packages + mount configuration — check / install / show-mounts |
 | `sandbox`           | Manage Apptainer sandbox directories — create / maintain / list / switch / rollback / clean / update / configure-ps1 / purge-sifs |
 | `save-env-snapshot` | Capture environment snapshot for reproducibility (JSON)  |
-| `show-status`       | Unified status dashboard (Apptainer + host + Docker)     |
+| `show-status`       | Unified status dashboard (Apptainer + instances with their network policy + host + Docker) |
 | `mcp`               | MCP (Model Context Protocol) server management — start / doctor / list-tools / install |
 | `skills`            | Agent-facing skills — list / get / install               |
 | `list-python-apis`  | List public Python APIs (apptainer, docker, host)        |

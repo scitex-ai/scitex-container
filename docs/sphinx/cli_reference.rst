@@ -356,7 +356,8 @@ Status Dashboard
    scitex-container show-status --json
 
 Displays a unified dashboard showing the status of Apptainer containers,
-Docker services, and host package installations.
+running instances with the network policy each was started with, Docker
+services, and host package installations.
 
 Environment Snapshot
 --------------------

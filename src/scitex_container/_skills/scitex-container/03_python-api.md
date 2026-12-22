@@ -23,6 +23,7 @@ Detailed per-area docs live in numbered companion leaves (13–16).
 | Name             | Purpose                                                  |
 |------------------|----------------------------------------------------------|
 | `__version__`    | Installed package version                                |
+| `NETWORK_POLICIES` | Network policies this version supports, see `21_network-policy.md` |
 | `env_snapshot()` | Capture OS / Python / pip-freeze / sys-pkg state to YAML |
 
 ## MCP-parity re-exports

@@ -213,6 +213,17 @@ status = scitex_container.apptainer.check_verified(
 )
 ```
 
+### Sessions without network
+
+With `network="none"`, `build_exec_args()`, `build_srun_command()` and
+`build_instance_start_script()` start a container that has only a loopback
+interface and no name lookup. Only the instance start script checks this, before
+it prints `INSTANCE_READY`; if the check fails or
+cannot run, it stops the instance and exits non-zero. `"none"` does not hide
+bound files, does not affect processes outside the instance, and does not block
+Unix sockets in bound folders. See
+[the network policy page](src/scitex_container/_skills/scitex-container/21_network-policy.md).
+
 ### Build storage
 
 Container builds do not silently depend on the host's `/tmp` or home

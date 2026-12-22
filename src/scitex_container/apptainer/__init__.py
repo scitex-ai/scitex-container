@@ -24,6 +24,11 @@ from ._lockgen import (
     read_lock,
     write_lock,
 )
+from ._network import (
+    NETWORK_POLICIES,
+    instance_network_status,
+    list_instance_network_status,
+)
 from ._reproducible import (
     RoundTripResult,
     VerifyError,
@@ -98,6 +103,10 @@ __all__ = [
     "build_shell_in_allocation_command",
     "build_dev_pythonpath",
     "build_host_mount_binds",
+    # network policy
+    "NETWORK_POLICIES",
+    "instance_network_status",
+    "list_instance_network_status",
     # freeze / status / verify
     "freeze",
     "status",
