@@ -7,8 +7,8 @@ tags: [scitex-container-network-policy]
 
 # Network Policy
 
-`build_exec_args()` and `build_instance_start_script()` take
-`network="host"` (default) or `network="none"`. Any other value raises
+`build_exec_args()`, `build_srun_command()` and `build_instance_start_script()`
+take `network="host"` (default) or `network="none"`. Any other value raises
 `ValueError`.
 
 | Policy | Effect |
@@ -36,13 +36,18 @@ from scitex_container.apptainer import build_instance_start_script
 script = build_instance_start_script(..., instance_name="job-1", network="none")
 ```
 
-Before it prints `INSTANCE_READY`, the script checks from inside the started
-instance, without contacting the internet, that:
+Before it prints `INSTANCE_READY`, the script checks, without contacting the
+internet, that inside the started instance:
 
 1. `/proc/net/dev` lists only `lo`;
 2. the network namespace differs from the host's;
 3. no known name-resolver socket of the host is present (systemd-resolved,
    nscd, D-Bus system bus, Avahi).
+
+The image answers these questions itself, so the host also looks at the
+instance's network namespace and refuses if it is the host's own, differs from
+the answer, or cannot be read. An image that lies about point 1 or 3 is not
+caught; use images you trust.
 
 The image must supply `/bin/sh` and `readlink`. If any check fails or cannot
 run, the script prints one line, stops the instance and exits with code 1:
@@ -53,13 +58,16 @@ INSTANCE_FAILED: network=none was not confirmed: the image has no readlink, whic
 
 There is no fallback to the host network.
 
+**Treat an instance as sealed only after `INSTANCE_READY`.** If the script is
+killed with SIGKILL between the start and the end of the check, it cannot clean
+up, and an unchecked instance may keep running under that name.
+
 `apptainer exec instance://NAME`, with no network flags, joins the instance's
 network. If the instance is gone, the exec fails; it does not start a new
-container. `build_exec_args(network="none")` starts a container of its own and
-sets the flags, but makes no check.
-
-`build_srun_command()` has no `network` option: it always uses the host's
-network.
+container. 
+**`build_exec_args()` and `build_srun_command()` make no check.** With
+`network="none"` they pass the flags to a container of their own and nothing
+confirms the result. Where that matters, start an instance and exec into it.
 
 ## Read the status
 

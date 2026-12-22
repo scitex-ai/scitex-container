@@ -14,10 +14,7 @@ from pathlib import Path
 
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
-from scitex_container.apptainer._network import (
-    build_none_start_script,
-    network_flags,
-)
+from scitex_container.apptainer._network import build_none_start_script, network_flags
 from scitex_container.apptainer._shell_command import (
     _build_shell_command,
     build_shell_in_allocation_command as build_shell_in_allocation_command,
@@ -168,10 +165,9 @@ def build_exec_args(
         When ``True``, insert ``--fakeroot`` right after ``exec``
         (before ``--containall``).
     network : str
-        ``"host"`` (default) shares the host's network. ``"none"`` adds
-        ``--net --network none --dns 127.0.0.1``: loopback only, no name
-        lookup. Any other value raises ``ValueError``. See ``_network``
-        for what ``"none"`` does not cover.
+        ``"host"`` (default) or ``"none"``, which adds ``--net --network none
+        --dns 127.0.0.1``; other values raise ``ValueError``. The flags are
+        NOT checked in the container; only the instance start script does that.
 
     Returns
     -------
@@ -434,6 +430,7 @@ def build_srun_command(
     slurm_cpus: int = 4,
     slurm_memory_gb: int = 16,
     screen_session: str = "scitex-0",  # Deprecated: kept for API compat, ignored
+    network: str = "host",
 ) -> list[str]:
     """Build the complete ``srun`` + ``apptainer`` command list.
 
@@ -473,6 +470,8 @@ def build_srun_command(
         Memory in GB.
     screen_session : str
         Deprecated — ignored. Kept for backward compatibility.
+    network : str
+        Passed through to ``build_exec_args``; the flags are NOT checked.
 
     Returns
     -------
@@ -490,6 +489,7 @@ def build_srun_command(
         texlive_prefix=texlive_prefix,
         overlay_path=overlay_path,
         fakeroot=fakeroot,
+        network=network,
     )
 
     cmd = [

@@ -9,11 +9,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Network policy for Apptainer sessions.** `build_exec_args()` and
-  `build_instance_start_script()` accept `network="host"` (default, output
+- **Network policy for Apptainer sessions.** `build_exec_args()`,
+  `build_srun_command()` and `build_instance_start_script()` accept `network="host"` (default, output
   unchanged) or `network="none"` (loopback only, no name lookup, no root
-  needed). With `"none"` the start script checks the network from inside the
-  started instance; if that fails or cannot run, it stops the instance and exits
+  needed). With `"none"` the start script checks the network of the started
+  instance from inside and from the host; if that fails or cannot run, it stops the instance and exits
   non-zero without printing `INSTANCE_READY`.
 - `NETWORK_POLICIES`, exported from the package, lists the supported policies,
   so a caller can refuse to start when `"none"` is missing.

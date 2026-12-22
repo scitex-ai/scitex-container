@@ -60,6 +60,22 @@ def _busybox_image(root: Path) -> Path:
     shutil.copy(_BUSYBOX, root / "bin/busybox")
     for applet in ("sh", *_APPLETS):
         (root / "bin" / applet).symlink_to("busybox")
+    for lib in ("lib", "lib64"):  # lets the host's python3 run on a /usr bind
+        (root / lib).symlink_to(f"usr/{lib}")
+    return _build(root)
+
+
+def _lying_image(root: Path, answer: str) -> Path:
+    """An image whose /bin/sh answers the check without looking."""
+    (root / "bin").mkdir(parents=True)
+    shutil.copy(_BUSYBOX, root / "bin/busybox")
+    shell = root / "bin/sh"
+    shell.write_text(
+        "#!/bin/busybox sh\n"
+        f'case "$2" in *SCITEX_NET_OK*) echo "SCITEX_NET_OK {answer}"; exit 0 ;; esac\n'
+        'exec /bin/busybox sh "$@"\n'
+    )
+    shell.chmod(0o755)
     return _build(root)
 
 
@@ -173,7 +189,8 @@ def image(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="module")
 def sealed(tmp_path_factory, image) -> Iterator[Session]:
-    session = Session(tmp_path_factory.mktemp("none"), image, "none")
+    usr = {"host_path": "/usr", "container_path": "/usr", "mode": "ro"}
+    session = Session(tmp_path_factory.mktemp("none"), image, "none", host_mounts=[usr])
     yield session
     session.close()
 
@@ -213,12 +230,14 @@ def listener() -> Iterator[tuple[str, int]]:
 
 
 def _call(session: Session, address: str, port: int) -> str:
-    command = f"nc -w 3 {address} {port} </dev/null"
+    command = f"nc -w 20 {address} {port} </dev/null"
     return session.exec("sh", "-c", command).stdout.strip()
 
 
 def _refused(base: Path, image: Path, **kwargs) -> Session:
     session = Session(base, image, "none", **kwargs)
+    if session.lines == ["INSTANCE_READY"]:  # wrongly accepted: leave nothing running
+        session.close()
     session.process.wait(timeout=90)
     session.remove_logs()
     return session
@@ -253,12 +272,12 @@ def test_plain_exec_is_in_another_network_namespace(sealed):
 
 
 def test_sysfs_shows_host_interfaces_so_the_check_must_not_use_it(sealed):
-    # Arrange
-    host = set(os.listdir("/sys/class/net"))
+    # Arrange: no exact comparison, other software adds and removes interfaces
+    host = set(os.listdir("/sys/class/net")) - {"lo"}
     # Act
     inside = set(sealed.exec("ls", "/sys/class/net").stdout.split())
     # Assert
-    assert inside == host
+    assert inside & host
 
 
 def test_host_listener_answers_a_host_network_instance(open_, listener):
@@ -291,7 +310,7 @@ def test_host_listener_is_unreachable_on_loopback(sealed, listener):
 def test_public_address_is_unreachable(sealed):
     # Arrange
     # Act
-    result = sealed.exec("sh", "-c", "nc -w 3 1.1.1.1 443 </dev/null")
+    result = sealed.exec("sh", "-c", "nc -w 20 1.1.1.1 443 </dev/null")
     # Assert
     assert result.returncode != 0 and "unreachable" in result.stderr
 
@@ -339,19 +358,39 @@ def test_bound_folder_is_writable(sealed):
     assert (sealed.project / "output.txt").is_file()
 
 
-def test_unix_socket_in_a_bound_folder_is_visible(sealed):
+@pytest.mark.skipif(
+    not Path("/usr/bin/python3").exists(), reason="no /usr/bin/python3 for the client"
+)
+def test_unix_socket_in_a_bound_folder_still_connects(sealed):
     # Arrange: documents a limit of "none", see the network policy page
+    client = (
+        "import socket; s = socket.socket(socket.AF_UNIX); s.settimeout(20); "
+        "s.connect('/home/alice/proj/demo/s.sock'); s.sendall(b'?'); print(s.recv(1))"
+    )
+    received = []
+
+    def serve() -> None:
+        connection, _ = server.accept()
+        with connection:
+            received.append(connection.recv(1))
+            connection.sendall(b"!")
+
     with socket.socket(socket.AF_UNIX) as server:
+        server.settimeout(30)
         here = os.getcwd()
         os.chdir(sealed.project)  # socket paths are limited to 107 bytes
         try:
             server.bind("s.sock")
         finally:
             os.chdir(here)
+        server.listen(1)
+        thread = threading.Thread(target=serve)
+        thread.start()
         # Act
-        result = sealed.exec("sh", "-c", "[ -S /home/alice/proj/demo/s.sock ]")
+        result = sealed.exec("/usr/bin/python3", "-I", "-c", client)
+        thread.join()
     # Assert
-    assert result.returncode == 0
+    assert (received, result.stdout.strip()) == ([b"?"], "b'!'"), result.stderr
 
 
 def test_status_reports_the_verified_policy(sealed):
@@ -420,16 +459,28 @@ def test_exec_into_a_stopped_instance_fails_and_starts_nothing(tmp_path, image):
 
 # --- starts that must be refused ---------------------------------------------
 
+_not_root = pytest.mark.skipif(os.geteuid() == 0, reason="root can read PID 1")
+
+
+def _swap(old: str, new: str):
+    """An edit of the start script that replaces its one occurrence of ``old``."""
+
+    def edit(script: str) -> str:
+        assert script.count(old) == 1, old
+        return script.replace(old, new)
+
+    return edit
+
+
+_drop_flags = _swap(_NONE_FLAGS, "")
+# Point the look from the host at PID 1, which a normal user may not read.
+_blind_to_the_instance = _swap('"/proc/$pid/ns/net"', "/proc/1/ns/net")
+
 
 @pytest.fixture(scope="module")
 def shared_network(tmp_path_factory, image) -> Session:
     """The network flags are lost, so the instance really gets the host's network."""
-
-    def drop_flags(script: str) -> str:
-        assert script.count(_NONE_FLAGS) == 1
-        return script.replace(_NONE_FLAGS, "")
-
-    return _refused(tmp_path_factory.mktemp("shared"), image, edit=drop_flags)
+    return _refused(tmp_path_factory.mktemp("shared"), image, edit=_drop_flags)
 
 
 def test_host_network_is_refused_with_one_plain_line(shared_network):
@@ -471,6 +522,47 @@ def test_status_of_a_refused_start_says_why(shared_network):
     ) and "besides lo" in status["reason"]
 
 
+@pytest.mark.skipif(_BUSYBOX is None, reason="busybox is not installed")
+@pytest.mark.parametrize("answer", ["$4", "net:[1]"])
+def test_lying_image_on_the_host_network_is_refused(tmp_path, answer):
+    # Arrange: $4 is the host's namespace, which the script passes to the check
+    liar = _lying_image(tmp_path / "root", answer)
+    # Act
+    session = _refused(tmp_path / "run", liar, edit=_drop_flags)
+    # Assert
+    assert session.lines[0].endswith("the instance shares the network of the host")
+
+
+@_not_root
+def test_namespace_the_host_cannot_read_is_refused(tmp_path, image):
+    # Arrange
+    # Act
+    session = _refused(tmp_path, image, edit=_blind_to_the_instance)
+    # Assert
+    assert "the host could not confirm" in session.lines[0] and not session.is_listed()
+
+
+@_not_root
+def test_namespace_the_host_cannot_read_is_not_verified(tmp_path, image):
+    # Arrange
+    session = _refused(tmp_path, image, edit=_blind_to_the_instance)
+    # Act
+    status = session.status()
+    # Assert
+    assert status["verified"] is False and "could not confirm" in status["reason"]
+
+
+@_not_root
+def test_unreadable_host_namespace_is_refused_before_starting(tmp_path, image):
+    # Arrange
+    own = "host_ns=$(readlink /proc/self/ns/net)"
+    blind = _swap(own, "host_ns=$(readlink /proc/1/ns/net)")
+    # Act
+    session = _refused(tmp_path, image, edit=blind)
+    # Assert
+    assert "network namespace of the host could not be read" in session.lines[0]
+
+
 def test_image_without_readlink_is_refused(tmp_path):
     # Arrange
     bare = _image_without_readlink(tmp_path / "root")
@@ -482,13 +574,20 @@ def test_image_without_readlink_is_refused(tmp_path):
 
 def test_check_that_cannot_run_is_refused(tmp_path, image):
     # Arrange
-    def break_shell(script: str) -> str:
-        return script.replace("/bin/sh -c", "/bin/no-such-shell -c")
-
+    break_shell = _swap("/bin/sh -c", "/bin/no-such-shell -c")
     # Act
     session = _refused(tmp_path, image, edit=break_shell)
     # Assert
     assert "could not run inside" in session.lines[0] and not session.is_listed()
+
+
+def test_check_that_takes_too_long_is_refused(tmp_path, image):
+    # Arrange
+    hurry = _swap("timeout -k 5 60 ", "timeout -k 5 0.001 ")
+    # Act
+    session = _refused(tmp_path, image, edit=hurry)
+    # Assert
+    assert "did not finish within 60 seconds" in session.lines[0]
 
 
 def test_a_bound_resolver_socket_is_refused(tmp_path, image):

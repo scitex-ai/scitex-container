@@ -22,9 +22,10 @@ from scitex_container.apptainer import (
     _network,
     build_exec_args,
     build_instance_start_script,
+    build_srun_command,
 )
 
-# Output of these two builders on develop at 0128c8b, before `network` existed.
+# Output of these builders on develop at 0128c8b, before `network` existed.
 _GOLDEN = Path(__file__).parent / "data" / "host_network"
 _NONE_FLAGS = ["--net", "--network", "none", "--dns", "127.0.0.1"]
 _ARGS = dict(
@@ -66,6 +67,25 @@ def test_default_start_script_is_byte_identical(extra):
     assert result == expected
 
 
+@pytest.mark.parametrize("extra", [{}, {"network": "host"}])
+def test_default_srun_command_is_unchanged(extra):
+    # Arrange
+    expected = json.loads((_GOLDEN / "srun_command.json").read_text())
+    # Act
+    result = build_srun_command(**_ARGS, **extra)
+    # Assert
+    assert result == expected
+
+
+def test_none_reaches_the_container_of_the_srun_command():
+    # Arrange
+    inner = build_exec_args(**_ARGS, network="none")
+    # Act
+    result = build_srun_command(**_ARGS, network="none")
+    # Assert
+    assert result[result.index("apptainer") :][: len(inner)] == inner
+
+
 def test_none_adds_only_the_network_flags_to_exec_args():
     # Arrange
     result = build_exec_args(**_ARGS, network="none")
@@ -91,11 +111,11 @@ def test_none_start_command_differs_only_by_the_network_flags():
     assert result.replace(" ".join(_NONE_FLAGS) + " ", "") == command(_script())
 
 
-@pytest.mark.parametrize("builder", [build_exec_args, _script])
+@pytest.mark.parametrize("builder", [build_exec_args, build_srun_command, _script])
 @pytest.mark.parametrize("value", ["bridge", "None", "", None])
 def test_unknown_policy_raises_and_names_the_allowed_ones(builder, value):
     # Arrange
-    args = _ARGS if builder is build_exec_args else {}
+    args = {} if builder is _script else _ARGS
     # Act
     # Assert
     with pytest.raises(ValueError, match="allowed: 'host', 'none'"):

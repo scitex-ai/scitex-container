@@ -43,7 +43,7 @@ _NONE_FLAGS = ("--net", "--network", "none", "--dns", "127.0.0.1")
 # What the start check confirms, as recorded in the status.
 _CHECKS = (
     "/proc/net/dev lists only lo",
-    "the network namespace differs from the host's",
+    "the network namespace differs from the host's, seen from inside and outside",
     "no host name-resolver socket is present",
 )
 
@@ -143,14 +143,18 @@ code=$?
 why=$(printf '%s\n' "$answer" | sed -n 's/^SCITEX_NET_FAIL //p' | head -n 1)
 netns=$(printf '%s\n' "$answer" | sed -n 's/^SCITEX_NET_OK //p' | head -n 1)
 [ -z "$why" ] || refuse "$why"
+if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+    refuse "the check did not finish within 60 seconds; the machine may be overloaded"
+fi
 if [ "$code" -ne 0 ] || [ -z "$netns" ]; then
     refuse "the check could not run inside the instance (exit code $code)"
 fi
-# Second opinion from the host, where the kernel lets this user look.
+# The answer above comes from the image's own shell, which can say anything. So
+# the host must see for itself that the namespace is not its own.
 seen=$(readlink "/proc/$pid/ns/net" 2>/dev/null) || seen=""
-if [ -n "$seen" ] && [ "$seen" != "$netns" ]; then
-    refuse "the instance and the host disagree about its network namespace"
-fi
+[ -n "$seen" ] || refuse "the host could not confirm the network namespace of the instance"
+[ "$seen" != "$host_ns" ] || refuse "the instance shares the network of the host"
+[ "$seen" = "$netns" ] || refuse "the instance and the host disagree about its network namespace"
 
 write_record true ""
 trap - TERM INT HUP
@@ -232,8 +236,8 @@ def _is_same_instance(record: dict, pid: int) -> bool:
         return False
     try:
         return os.readlink(Path("/proc", str(pid), "ns", "net")) == record.get("netns")
-    except OSError:  # not readable by this user: the PID has to be enough
-        return True
+    except OSError:
+        return False
 
 
 def _describe(instance_name: str, pid: int | None) -> dict:

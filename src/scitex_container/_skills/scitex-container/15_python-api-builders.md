@@ -49,6 +49,7 @@ apptainer.build_srun_command(
     slurm_time_limit: str = "8:00:00",
     slurm_cpus: int = 4,
     slurm_memory_gb: int = 16,
+    network: str = "host",   # or "none", see 21_network-policy.md
 ) -> list[str]
 # Returns ["srun", "--pty", "--chdir=/tmp", ...]
 
