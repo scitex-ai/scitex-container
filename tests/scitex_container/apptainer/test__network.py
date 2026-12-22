@@ -59,7 +59,7 @@ def test_default_exec_args_are_unchanged(extra):
 @pytest.mark.parametrize("extra", [{}, {"network": "host"}])
 def test_default_start_script_is_byte_identical(extra):
     # Arrange
-    expected = (_GOLDEN / "start_script.txt").read_bytes()
+    expected = (_GOLDEN / "start_script.expected").read_bytes()
     # Act
     result = _script(**extra).encode()
     # Assert
