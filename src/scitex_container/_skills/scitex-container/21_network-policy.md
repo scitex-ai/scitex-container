@@ -103,8 +103,12 @@ The record is a file under
 - **Unix sockets in bound folders still connect.** A socket file ignores
   network namespaces, so a program listening outside can act as a way out. Do
   not bind folders that hold sockets, such as `/run`, an SSH agent or Docker.
+- **A GPU is no part of the network.** With `gpu=True` the instance also gets the
+  host's NVIDIA device files and driver libraries. `network="none"` does not
+  cover them and the start check does not look at them; what other processes on
+  the same GPU leave behind is up to the driver.
 
-`--dns 127.0.0.1` exists for that last reason. On hosts with
+`--dns 127.0.0.1` exists because of such sockets. On hosts with
 systemd-resolved, Apptainer mounts the resolver's socket folder
 `/run/systemd/resolve` into every container, even with `--containall`, and that
 socket resolves names for an instance that has no network.

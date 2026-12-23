@@ -3,7 +3,7 @@
 # Instance: scitex-alice-demo, User: alice, Project: demo
 set -e
 
-apptainer instance start --fakeroot --containall --cleanenv --overlay /srv/ov.img --hostname scitex-cloud --env TERM=xterm-256color --env SCITEX_CLOUD=true --env SCITEX_PROJECT=demo --env SCITEX_USER=alice --env USER=alice --env LOGNAME=alice --env SHELL=/bin/bash --env PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin --env PYTHONPATH=/opt/dev/tool/src --home /srv/users/alice:/home/alice --bind '/srv/users/alice/my proj:/home/alice/proj/demo:rw' --bind /src/tool:/opt/dev/tool:ro --bind /scratch:/scratch:rw /opt/img/scitex.sif scitex-alice-demo
+apptainer instance start --fakeroot --containall --cleanenv --overlay /srv/ov.img --nv=false --rocm=false --no-nv --no-rocm --hostname scitex-cloud --env TERM=xterm-256color --env SCITEX_CLOUD=true --env SCITEX_PROJECT=demo --env SCITEX_USER=alice --env USER=alice --env LOGNAME=alice --env SHELL=/bin/bash --env PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin --env PYTHONPATH=/opt/dev/tool/src --home /srv/users/alice:/home/alice --bind '/srv/users/alice/my proj:/home/alice/proj/demo:rw' --bind /src/tool:/opt/dev/tool:ro --bind /scratch:/scratch:rw /opt/img/scitex.sif scitex-alice-demo
 if [ $? -ne 0 ]; then
     echo "INSTANCE_FAILED"
     exit 1
