@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **GPU option for Apptainer sessions.** `build_exec_args()`, `build_srun_command()` and
+  `build_instance_start_script()` accept `gpu=True` (`--nv`), also with `network="none"`.
+
+### Changed
+
+- Without `gpu=True` these builders now pass `--nv=false --rocm=false --no-nv --no-rocm`. A session gets no GPU by way of
+  `APPTAINER_NV=1` in the caller's environment, or of the site's Apptainer configuration, any more;
+  callers that relied on it pass `gpu=True`.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

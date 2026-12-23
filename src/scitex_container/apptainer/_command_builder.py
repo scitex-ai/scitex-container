@@ -14,6 +14,7 @@ from pathlib import Path
 
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
+from scitex_container.apptainer._gpu import gpu_flags
 from scitex_container.apptainer._network import build_none_start_script, network_flags
 from scitex_container.apptainer._shell_command import (
     _build_shell_command,
@@ -124,6 +125,7 @@ def build_exec_args(
     overlay_path: str | Path | None = None,
     fakeroot: bool = False,
     network: str = "host",
+    gpu: bool = False,
 ) -> list[str]:
     """Build the ``apptainer exec`` argument list.
 
@@ -168,6 +170,10 @@ def build_exec_args(
         ``"host"`` (default) or ``"none"``, which adds ``--net --network none
         --dns 127.0.0.1``; other values raise ``ValueError``. The flags are
         NOT checked in the container; only the instance start script does that.
+    gpu : bool
+        ``True`` gives the container the host's NVIDIA GPUs (``--nv``). With
+        ``False`` (default) it gets none, whatever the caller's environment
+        says (``APPTAINER_NV=1``). Independent of ``network``.
 
     Returns
     -------
@@ -209,6 +215,7 @@ def build_exec_args(
         "--cleanenv",
         *write_layer,
         *network_flags(network),
+        *gpu_flags(gpu),
         "--hostname",
         "scitex-cloud",
         "--env",
@@ -261,6 +268,7 @@ def build_instance_start_script(
     overlay_path: str | Path | None = None,
     fakeroot: bool = False,
     network: str = "host",
+    gpu: bool = False,
 ) -> str:
     """Build a bash script that starts an apptainer instance and keeps it alive.
 
@@ -300,6 +308,8 @@ def build_instance_start_script(
         checks the network from inside the started instance; unless that
         passes it prints one ``INSTANCE_FAILED: ...`` line, stops the
         instance and exits non-zero, without printing ``INSTANCE_READY``.
+    gpu : bool
+        Passed through to ``build_exec_args``.
 
     Returns
     -------
@@ -319,6 +329,7 @@ def build_instance_start_script(
         overlay_path=overlay_path,
         fakeroot=fakeroot,
         network=network,
+        gpu=gpu,
     )
     # exec_args = ["apptainer", "exec", "--containall", ..., container_path]
     # For instance start, we need the flags between "exec" and container_path,
@@ -431,6 +442,7 @@ def build_srun_command(
     slurm_memory_gb: int = 16,
     screen_session: str = "scitex-0",  # Deprecated: kept for API compat, ignored
     network: str = "host",
+    gpu: bool = False,
 ) -> list[str]:
     """Build the complete ``srun`` + ``apptainer`` command list.
 
@@ -472,6 +484,8 @@ def build_srun_command(
         Deprecated — ignored. Kept for backward compatibility.
     network : str
         Passed through to ``build_exec_args``; the flags are NOT checked.
+    gpu : bool
+        Passed through to ``build_exec_args``. It does not ask SLURM for a GPU.
 
     Returns
     -------
@@ -490,6 +504,7 @@ def build_srun_command(
         overlay_path=overlay_path,
         fakeroot=fakeroot,
         network=network,
+        gpu=gpu,
     )
 
     cmd = [

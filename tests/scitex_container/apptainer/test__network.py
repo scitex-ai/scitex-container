@@ -25,7 +25,8 @@ from scitex_container.apptainer import (
     build_srun_command,
 )
 
-# Output of these builders on develop at 0128c8b, before `network` existed.
+# Output of these builders on develop at 0128c8b, before `network` existed, plus the
+# flags that `gpu=False` has added to every command since.
 _GOLDEN = Path(__file__).parent / "data" / "host_network"
 _NONE_FLAGS = ["--net", "--network", "none", "--dns", "127.0.0.1"]
 _ARGS = dict(
