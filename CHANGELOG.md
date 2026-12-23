@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
 ### Added
 
 - **GPU option for Apptainer sessions.** `build_exec_args()`, `build_srun_command()` and
