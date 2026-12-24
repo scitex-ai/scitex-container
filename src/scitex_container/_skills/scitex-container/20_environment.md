@@ -50,7 +50,11 @@ apptainer exec --env SCITEX_CLOUD_APPTAINER_PS1='(mylab) \W $ ' ./current-sandbo
 ## SLURM Integration
 
 `build_exec_args()` uses `--containall` and `--cleanenv` flags for isolation:
-- `--containall` — prevents host filesystem leakage
+- `--containall` — prevents host filesystem leakage, separates processes and IPC
 - `--cleanenv` — clears host environment variables
 - `--writable-tmpfs` — per-session tmpfs overlay (user sessions)
 - `--writable --fakeroot` — for maintenance/admin tasks only
+- `--net --network none --dns 127.0.0.1` — only with `network="none"`, see
+  [21_network-policy.md](21_network-policy.md)
+- `--nv=false --rocm=false --no-nv --no-rocm` — no GPU, whatever the caller's environment says; `--nv` instead with
+  `gpu=True`

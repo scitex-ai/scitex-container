@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-logo-blue-cropped.png" alt="SciTeX" width="400">
+    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
   </a>
 </p>
 
@@ -41,6 +41,9 @@
 | 3 | **Paper "env" is `pip freeze`** -- useless without the python version, OS libs, CUDA driver | **`env_snapshot()`** -- full reproducibility capsule: container tag + pip freeze + conda env + apt packages + git commits, serialized as a single file for manuscript attachments |
 
 ## Quick Start
+
+See [container deployment](container/README.md) for the Windows Docker Desktop,
+Linux Apptainer, and Podman setup guides.
 
 
 
@@ -209,6 +212,17 @@ status = scitex_container.apptainer.check_verified(
     require_verified=True,
 )
 ```
+
+### Sessions without network
+
+With `network="none"`, `build_exec_args()`, `build_srun_command()` and
+`build_instance_start_script()` start a container that has only a loopback
+interface and no name lookup. Only the instance start script checks this, before
+it prints `INSTANCE_READY`; if the check fails or
+cannot run, it stops the instance and exits non-zero. `"none"` does not hide
+bound files, does not affect processes outside the instance, and does not block
+Unix sockets in bound folders. See
+[the network policy page](src/scitex_container/_skills/scitex-container/21_network-policy.md).
 
 ### Build storage
 

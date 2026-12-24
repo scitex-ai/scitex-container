@@ -4,6 +4,8 @@
 
 audit:
   root-whitelist:
+    dirs:
+      - container
     files:
       # Codecov ALWAYS reads `codecov.yml` from repo root — non-negotiable
       # location per codecov.io docs. Whitelist it from PS-103.

@@ -43,6 +43,7 @@ _LAZY_ATTRS: dict[str, tuple[str, str | None]] = {
     "host": ("host", None),
     "env_snapshot": ("_snapshot", "env_snapshot"),
     # apptainer
+    "NETWORK_POLICIES": ("apptainer", "NETWORK_POLICIES"),
     "build": ("apptainer", "build"),
     "build_reproducible": ("apptainer", "build_reproducible"),
     "check_verified": ("apptainer", "check_verified"),
@@ -94,6 +95,8 @@ __all__ = [
     "docker",
     "host",
     "env_snapshot",
+    # network policies this version supports
+    "NETWORK_POLICIES",
     # MCP-parity re-exports
     "build",
     "cleanup",

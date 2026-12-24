@@ -7,6 +7,36 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- **GPU option for Apptainer sessions.** `build_exec_args()`, `build_srun_command()` and
+  `build_instance_start_script()` accept `gpu=True` (`--nv`), also with `network="none"`.
+
+### Changed
+
+- Without `gpu=True` these builders now pass `--nv=false --rocm=false --no-nv --no-rocm`. A session gets no GPU by way of
+  `APPTAINER_NV=1` in the caller's environment, or of the site's Apptainer configuration, any more;
+  callers that relied on it pass `gpu=True`.
+
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- **Network policy for Apptainer sessions.** `build_exec_args()`,
+  `build_srun_command()` and `build_instance_start_script()` accept `network="host"` (default, output
+  unchanged) or `network="none"` (loopback only, no name lookup, no root
+  needed). With `"none"` the start script checks the network of the started
+  instance from inside and from the host; if that fails or cannot run, it stops the instance and exits
+  non-zero without printing `INSTANCE_READY`.
+- `NETWORK_POLICIES`, exported from the package, lists the supported policies,
+  so a caller can refuse to start when `"none"` is missing.
+- `instance_network_status()`, `list_instance_network_status()` and an
+  `instances` section in `show-status` report the requested policy, whether it
+  was verified at start, and when. Instances started without the option read
+  `unknown`.
+
 ### Fixed
 
 - Configure subprocess coverage declaratively via coverage.py `patch = ["subprocess"]` (coverage>=7.10); `tests/conftest.py` no longer writes `.pth` files into site-packages or overwrites `COVERAGE_PROCESS_START`/`COVERAGE_FILE`.
