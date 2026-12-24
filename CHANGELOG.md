@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The tests leave coverage of child processes to coverage's own setting in
+  `pyproject.toml` (`patch = ["subprocess"]`). Until now `tests/conftest.py` put a
+  temporary `sitecustomize` on `PYTHONPATH` and overwrote `COVERAGE_PROCESS_START`
+  and `COVERAGE_FILE` of the caller. The `.pth` file was already gone since 0.4.2.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
@@ -39,7 +46,6 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Configure subprocess coverage declaratively via coverage.py `patch = ["subprocess"]` (coverage>=7.10); `tests/conftest.py` no longer writes `.pth` files into site-packages or overwrites `COVERAGE_PROCESS_START`/`COVERAGE_FILE`.
 - Route Apptainer/Singularity temporary and cache storage deterministically:
   preserve explicit runtime overrides, promote an explicit `TMPDIR`, otherwise
   colocate build storage with the physical artifact filesystem, and preserve
