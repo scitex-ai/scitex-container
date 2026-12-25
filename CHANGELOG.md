@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`scitex-container forward-port INSTANCE SOCKET`** and `forward_port()`: reach a server in a
+  `network="none"` instance. A TCP port outside is passed on to one Unix socket in a private
+  bound folder, and to nothing else. Listens on 127.0.0.1 unless `--host` is given, ends with
+  the instance and removes the socket file.
+
 ### Fixed
 
 - The tests leave coverage of child processes to coverage's own setting in

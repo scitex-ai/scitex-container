@@ -14,6 +14,7 @@ from ._command_builder import (
     build_srun_command,
 )
 from ._config import ImageConfig, load_config
+from ._forward_port import forward_port
 from ._freeze import freeze
 from ._lockgen import (
     Lock,
@@ -107,6 +108,7 @@ __all__ = [
     "NETWORK_POLICIES",
     "instance_network_status",
     "list_instance_network_status",
+    "forward_port",
     # freeze / status / verify
     "freeze",
     "status",
