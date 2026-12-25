@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import os
 import socket
 import tempfile
@@ -51,8 +52,10 @@ def _relay_once(path: Path, question: bytes) -> bytes:
                 client.shutdown(socket.SHUT_WR)
                 while part := client.recv(65_536):
                     answer += part
-            except ConnectionError:
-                pass  # closed before we finished: nothing answered
+            except OSError as error:
+                # Closed before we finished: nothing answered. Anything else, a timeout too, is a failure.
+                if not isinstance(error, ConnectionError) and error.errno != errno.ENOTCONN:
+                    raise
         return answer
     finally:
         done.set()

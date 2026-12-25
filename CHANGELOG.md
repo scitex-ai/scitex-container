@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
 ### Added
 
 - **`scitex-container forward-port INSTANCE SOCKET`** and `forward_port()`: reach a server in a
