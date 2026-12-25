@@ -10,6 +10,7 @@ Artifact layout (per the operator-approved design)::
     └── <layer>/
         ├── <layer>-<ts>.sif        # canonical artifact (one per <ts>)
         ├── <layer>-<ts>.lock        # paired lock (full version set)
+        ├── <layer>-<ts>.def-hash    # sha256 of the recipe of this build
         ├── <layer>-<ts>.def         # locked def (used to reproduce)
         ├── <layer>-<ts>.verified    # OR .unverified (round-trip result)
         ├── <layer>-<ts>.keep        # optional: prune-protect dotfile
@@ -28,8 +29,11 @@ lock capture + locked-def generation live in ``_lockgen.py``.
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,16 +41,48 @@ from pathlib import Path
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
+from ._links import link_to, linked_paths
+
 logger = slogging.getLogger(__name__)
 
 # <layer>-<YYYY-MMDD-HHMMSS>.sif — the timestamp shape mirrors the
 # existing build-log timestamp (``_dt.strftime("%Y-%m%d-%H%M%S")``).
 _TS_RE = r"\d{4}-\d{4}-\d{6}"
+_TS_FORMAT = "%Y-%m%d-%H%M%S"
 
 
 def timestamp() -> str:
     """Return a fresh build timestamp string (``YYYY-MMDD-HHMMSS``)."""
-    return _dt.datetime.now().astimezone().strftime("%Y-%m%d-%H%M%S")
+    return _dt.datetime.now().astimezone().strftime(_TS_FORMAT)
+
+
+@contextmanager
+def claim_timestamp(layer_dir: str | Path, layer: str) -> Iterator[str]:
+    """Yield a ``<ts>`` that no other build of ``layer`` has, also at the same moment.
+
+    The claim is a small file in ``layer_dir`` that only one process can
+    create. If the present second is taken, by a running build or by an image,
+    the next free one is used. The file goes when the block ends; from then on
+    the finished image itself keeps the ``<ts>`` taken.
+    """
+    layer_dir = Path(layer_dir)
+    moment = _dt.datetime.now().astimezone()
+    while True:
+        ts = moment.strftime(_TS_FORMAT)
+        claim = layer_dir / f".{layer}-{ts}.claim"
+        try:
+            claim.touch(exist_ok=False)
+        except FileExistsError:
+            moment += _dt.timedelta(seconds=1)
+            continue
+        if not (layer_dir / f"{layer}-{ts}.sif").exists():
+            break
+        claim.unlink()
+        moment += _dt.timedelta(seconds=1)
+    try:
+        yield ts
+    finally:
+        claim.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)
@@ -72,6 +108,10 @@ class ArtifactPaths:
     @property
     def lock(self) -> Path:
         return self.layer_dir / f"{self.layer}-{self.ts}.lock"
+
+    @property
+    def recipe_hash(self) -> Path:
+        return self.layer_dir / f"{self.layer}-{self.ts}.def-hash"
 
     @property
     def locked_def(self) -> Path:
@@ -282,7 +322,8 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
 
     Never removes:
     - the ``retain`` most-recent builds (by ``<ts>``),
-    - the active build (current ``latest`` symlink target),
+    - any build that a link points to: the top link, the inner boot link, or
+      another link beside, above or below the layer folder,
     - any build carrying a ``.keep`` marker.
 
     Parameters
@@ -299,9 +340,18 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
     list[str]
         The ``<ts>`` values that were pruned.
     """
+    if retain < 0:
+        raise ValueError(f"retain must be 0 or more, not {retain}")
     root = Path(root)
     builds = list_builds(root, layer)  # newest first
+    if not builds:
+        return []
     active_ts = _active_ts(root, layer)
+    try:
+        linked = linked_paths(root / layer)
+    except OSError as exc:
+        logger.warning("Kept every old %s build: links unknown (%s)", layer, exc)
+        return []
 
     pruned: list[str] = []
     kept = 0
@@ -314,10 +364,37 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
         if kept < retain:
             kept += 1
             continue
+        link = link_to(b["sif"], linked)
+        if link is not None:
+            logger.warning("Kept %s-%s: %s points to it", layer, ts, link)
+            continue
         _remove_build(root, layer, ts)
         pruned.append(ts)
 
     return pruned
+
+
+def recipe_hash(sif: str | Path) -> str | None:
+    """SHA-256 of the recipe that ``sif`` was built from, or None if unknown.
+
+    Builds record it beside their image. For an older image, the hash of its
+    ``.rough.def`` counts, and else the folder's ``.def-hash``. That one belongs
+    to the last build, so it says nothing about an image that is not the newest.
+    """
+    sif = Path(sif).resolve()
+    own = sif.with_suffix(".def-hash")
+    if own.is_file():
+        return own.read_text().strip()
+    rough_def = sif.with_suffix(".rough.def")
+    if rough_def.is_file():
+        return hashlib.sha256(rough_def.read_bytes()).hexdigest()
+    m = re.match(rf"^(.+)-({_TS_RE})$", sif.stem)
+    if m and any(
+        b["ts"] > m.group(2) for b in list_builds(sif.parent.parent, sif.parent.name)
+    ):
+        return None
+    of_folder = sif.parent / ".def-hash"
+    return of_folder.read_text().strip() if of_folder.is_file() else None
 
 
 def _remove_build(root: Path, layer: str, ts: str) -> None:
@@ -326,6 +403,7 @@ def _remove_build(root: Path, layer: str, ts: str) -> None:
     for p in (
         ap.sif,
         ap.lock,
+        ap.recipe_hash,
         ap.locked_def,
         ap.verified_marker,
         ap.unverified_marker,

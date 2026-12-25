@@ -22,6 +22,43 @@ versions follow [Semantic Versioning](https://semver.org/).
   `pyproject.toml` (`patch = ["subprocess"]`). Until now `tests/conftest.py` put a
   temporary `sitecustomize` on `PYTHONPATH` and overwrote `COVERAGE_PROCESS_START`
   and `COVERAGE_FILE` of the caller. The `.pth` file was already gone since 0.4.2.
+- `sandbox purge-sifs` / `cleanup_sifs()` remove only versioned scitex images (`scitex-v*.sif`)
+  and their backups, and never one that a link points to. Until now they also deleted the active
+  image, base images and images of other projects, whatever `--keep` said, and `current.sif`.
+- Two builds of one image that start in the same second no longer share a file name. Until now
+  the clean-up after a failed build could delete the image that the other build had just
+  published.
+- Retention after a build keeps every build that a link points to, the inner boot link
+  `<layer>/<layer>.sif` included. Until now only the top link counted, and the boot link could
+  be left dangling. If the links cannot be read, nothing is removed and the log says so.
+- `cleanup()` and `cleanup_sandboxes()` keep whatever a link points to, and `keep` below 0 is
+  refused. Until now an active version behind a second link was not recognised and was deleted,
+  and `--keep -1` deleted everything else.
+- `deploy()` copies an image under a temporary name, compares it with the source and only then
+  puts it in place. Until now it wrote over the file in use, so a full disk left a cut-off image
+  and running containers saw their image change. A failed copy now ends in a plain error
+  message.
+- `docker rebuild`, `restart` and `status` search only in `project_dir` when it is given. Until
+  now a wrong or empty folder made them take the compose file of the current folder, so
+  `restart` could stop another project.
+- `rollback()` goes to the next lower version number and `rollback_sandbox()` to the sandbox
+  built before. Until now the file date decided, so after a copy or a restore a roll-back could
+  go to a newer version.
+- `capture_lock()` raises an error when the image cannot be run, when `pip`, `dpkg-query` or
+  `npm` in it fails, or when nothing is listed at all. Until now each of these gave an empty
+  lock, and two empty locks counted as a verified, identical rebuild. `npm list` output is also
+  kept when npm only complains about peer packages.
+- `verify` says `not-checked` (exit code 1) when there was nothing to compare the image with.
+  Until now it said `pass`. It also reads the lock that the build itself writes
+  (`<name>-<ts>.lock`); it only knew the file names of `freeze`.
+- `build`, `status` and `verify --def` compare the recipe with that of the image in use. Each
+  build now records the hash of its recipe beside its image (`<name>-<ts>.def-hash`). Until now
+  one hash per folder described the last build: after a roll-back `build` returned the old image
+  as up to date, and `status` always asked for a rebuild.
+- A sandbox whose rebuild failed is built again next time. Until now the hash of the build
+  before it stayed, and the half-built folder was reported as up to date.
+- `sandbox create` with an output folder elsewhere sets `current-sandbox` to its full path.
+  Until now the link held only the folder name and led nowhere.
 
 ## [0.6.0] - 2026-12-23
 

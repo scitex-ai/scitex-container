@@ -256,8 +256,8 @@ case "$1" in
     printf 'fake sif\\n' > "$out"
     ;;
   exec)
-    # capture_lock introspects the SIF; answer with an empty version set.
-    printf ''
+    # capture_lock introspects the SIF; answer with one package.
+    printf 'demo==1.0\\n'
     ;;
 esac
 exit 0
@@ -451,6 +451,163 @@ class TestAutoFreezeIsArtifactScoped:
         b.build(def_path=def_path, output_dir=out_dir, image_name="sac-scitex")
         # Assert
         assert base_sif.with_suffix(".lock").exists()
+
+
+# Writes the image, then fails a second later if the recipe says so.
+_FAKE_APPTAINER_BY_RECIPE = """#!/usr/bin/env bash
+[ "$1" = build ] || exit 0
+image="${@: -2:1}"; recipe="${@: -1}"
+cat "$recipe" > "$image"
+if grep -q FAIL "$recipe"; then sleep 1.2; exit 1; fi
+"""
+
+
+@pytest.fixture
+def good_image_beside_failing_build(tmp_path, fake_apptainer):
+    """Two builds of one image start in the same second; the slow one fails."""
+    import threading
+    import time
+
+    b, out_dir, good = _prepare(tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer)
+    bad = tmp_path / "bad.def"
+    bad.write_text("FAIL\n")
+
+    def fail():
+        try:
+            b.build(def_path=bad, output_dir=out_dir, image_name="base", force=True)
+        except RuntimeError:
+            pass
+
+    failing = threading.Thread(target=fail)
+    time.sleep(1.02 - time.time() % 1)  # just after a full second
+    failing.start()
+    time.sleep(0.3)
+    sif = b.build(def_path=good, output_dir=out_dir, image_name="base", force=True)
+    failing.join()
+    return sif
+
+
+class TestTwoBuildsInOneSecond:
+    """A failed build removes its own partial file and no other image."""
+
+    def test_good_image_survives_the_failed_build(
+        self, good_image_beside_failing_build
+    ):
+        # Arrange
+        sif = good_image_beside_failing_build
+        # Act
+        # Assert
+        assert sif.exists()
+
+
+@pytest.fixture
+def two_recipes(tmp_path, fake_apptainer):
+    """Two builds from two recipes, then a roll-back to the first image.
+
+    Yields ``(b, out_dir, def_path, first)``; the recipe is the second one.
+    """
+    from scitex_container.apptainer import _store
+
+    b, out_dir, def_path = _prepare(tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer)
+    first = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+    def_path.write_text("Bootstrap: docker\nFrom: ubuntu:26.04\n")
+    b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+    _store.publish(out_dir, "base", first.stem.removeprefix("base-"))
+    return b, out_dir, def_path, first
+
+
+class TestUpToDateAfterRollback:
+    """Whether to build is decided by the recipe of the image in use."""
+
+    def test_image_of_another_recipe_is_not_up_to_date(self, two_recipes):
+        # Arrange
+        b, out_dir, def_path, _first = two_recipes
+        # Act
+        sif = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Assert
+        assert sif.read_text() == def_path.read_text()
+
+    def test_older_store_without_own_hashes_is_read_the_same(self, two_recipes):
+        # Arrange
+        b, out_dir, def_path, first = two_recipes
+        for own in (out_dir / "base").glob("base-*.def-hash"):
+            own.unlink()
+        # Act
+        sif = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Assert
+        assert sif != first
+
+    def test_unchanged_recipe_is_up_to_date(self, tmp_path, fake_apptainer):
+        # Arrange
+        b, out_dir, def_path = _prepare(
+            tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer
+        )
+        first = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Act
+        second = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Assert
+        assert second == first
+
+    def test_verify_knows_the_recipe_after_a_rollback(self, two_recipes):
+        # Arrange
+        from scitex_container.apptainer import _verify
+
+        _b, out_dir, def_path, _first = two_recipes
+        # Act
+        result = _verify.verify(out_dir / "base.sif", def_path=def_path)
+        # Assert
+        assert "mismatch" in result["def_origin"]["detail"]
+
+
+class TestStatusAfterBuild:
+    """``status`` finds the recipe hash where the build wrote it."""
+
+    def test_fresh_build_needs_no_rebuild(self, tmp_path, fake_apptainer):
+        # Arrange
+        from scitex_container.apptainer import _status
+
+        b, out_dir, _def = _prepare(tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer)
+        recipe = out_dir / "base.def"
+        recipe.write_text("Bootstrap: docker\nFrom: ubuntu:24.04\n")
+        b.build(def_path=recipe, output_dir=out_dir, image_name="base")
+        # Act
+        rows = _status.status(out_dir)
+        # Assert
+        assert rows[0]["needs_rebuild"] is False
+
+
+# Fills the sandbox folder, then fails if the recipe says so.
+_FAKE_APPTAINER_SANDBOX = """#!/usr/bin/env bash
+folder="${@: -2:1}"; recipe="${@: -1}"
+mkdir -p "$folder"
+echo half > "$folder/content"
+[ -e "$(dirname "$0")/fail" ] && exit 1
+cat "$recipe" > "$folder/content"
+"""
+
+
+class TestHalfBuiltSandbox:
+    """A sandbox whose rebuild stopped halfway is not up to date."""
+
+    def test_next_build_builds_again(self, tmp_path, fake_apptainer):
+        # Arrange
+        b, out_dir, def_path = _prepare(
+            tmp_path, _FAKE_APPTAINER_SANDBOX, fake_apptainer
+        )
+        how = dict(
+            def_path=def_path, output_dir=out_dir, image_name="base", sandbox=True
+        )
+        b.build(**how)
+        broken = tmp_path / "fakebin" / "fail"
+        broken.touch()
+        try:
+            b.build(**how, force=True)
+        except RuntimeError:
+            broken.unlink()
+        # Act
+        sandbox = b.build(**how)
+        # Assert
+        assert (sandbox / "content").read_text() == def_path.read_text()
 
 
 # EOF

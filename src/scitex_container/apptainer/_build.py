@@ -17,7 +17,7 @@ half-written image:
         ├── <name>.sif -> <name>-<ts>.sif    (stable inner symlink; boot here)
         ├── <name>.def                       (snapshot of the recipe at build time)
         ├── <name>.build-YYYY-MMDD-HHMMSS.log (full build log)
-        └── .def-hash                        (sha256 of the recipe, for skip-rebuild)
+        └── .def-hash                        (sha256 of the recipe built last)
 
 Atomic build strategy (the SSOT for safe SIF builds — sac consumes this
 rather than running ``apptainer build --force`` in place):
@@ -218,69 +218,74 @@ def _build_sif(
     # and the recipe hash is unchanged. (A pre-atomic-layout real file at
     # the inner path is intentionally not skip-eligible — the next build
     # migrates it into the atomic layout.)
-    if not force and inner_link.is_symlink() and hash_file.exists():
+    # The hash must be the one of the linked image: after a roll-back that is not
+    # the image that was built last.
+    if not force and inner_link.is_symlink():
         resolved_sif = inner_link.resolve()
-        if resolved_sif.exists() and hash_file.read_text().strip() == current_hash:
+        if resolved_sif.exists() and _store.recipe_hash(resolved_sif) == current_hash:
             logger.info("Output is up-to-date (hash: %s...)", current_hash[:12])
             return resolved_sif
 
-    ts = _store.timestamp()
-    log_path = image_dir / f"{name}.build-{ts}.log"
-    output_path = image_dir / f"{name}-{ts}.sif"
+    # Until the image exists, the claim keeps other builds off this <ts>, so the
+    # clean-up after a failure cannot hit the image of another build.
+    with _store.claim_timestamp(image_dir, name) as ts:
+        log_path = image_dir / f"{name}.build-{ts}.log"
+        output_path = image_dir / f"{name}-{ts}.sif"
 
-    # SIF builds are rootless when apptainer is setuid-installed; fakeroot
-    # off by default (caller can override).
-    fakeroot = False if fakeroot is None else fakeroot
+        # SIF builds are rootless when apptainer is setuid-installed; fakeroot
+        # off by default (caller can override).
+        fakeroot = False if fakeroot is None else fakeroot
 
-    privilege_args: list[str] = ["sudo", "-E"] if use_sudo else []
-    flag_args: list[str] = []
-    if fakeroot:
-        flag_args += ["--fakeroot"]
-    # --force only guards the fresh timestamped target against a partial
-    # left by a crashed same-ts build; it never overwrites a live image.
-    flag_args += ["--force"]
+        privilege_args: list[str] = ["sudo", "-E"] if use_sudo else []
+        flag_args: list[str] = []
+        if fakeroot:
+            flag_args += ["--fakeroot"]
+        # --force only guards the fresh timestamped target against a partial
+        # left by a crashed same-ts build; it never overwrites a live image.
+        flag_args += ["--force"]
 
-    logger.info("Building image %s from %s", output_path.name, resolved_def.name)
-    build_args = [
-        *privilege_args,
-        cmd,
-        "build",
-        *flag_args,
-        str(output_path),
-        str(resolved_def),
-    ]
+        logger.info("Building image %s from %s", output_path.name, resolved_def.name)
+        build_args = [
+            *privilege_args,
+            cmd,
+            "build",
+            *flag_args,
+            str(output_path),
+            str(resolved_def),
+        ]
 
-    logger.info("Build log → %s (cwd=%s)", log_path, build_cwd)
-    build_env = prepare_build_environment(
-        runtime=cmd,
-        build_root=image_dir.parent,
-        minimum_tmp_bytes=minimum_tmp_bytes,
-    )
-    logger.info(
-        "Build storage: tmp=%s cache=%s",
-        build_env.get("APPTAINER_TMPDIR") or build_env.get("SINGULARITY_TMPDIR"),
-        build_env.get("APPTAINER_CACHEDIR") or build_env.get("SINGULARITY_CACHEDIR"),
-    )
-    with open(log_path, "wb") as log_fh:
-        result = subprocess.run(
-            build_args,
-            cwd=str(build_cwd),
-            env=build_env,
-            stdout=log_fh,
-            stderr=subprocess.STDOUT,
-            check=False,
+        logger.info("Build log → %s (cwd=%s)", log_path, build_cwd)
+        build_env = prepare_build_environment(
+            runtime=cmd,
+            build_root=image_dir.parent,
+            minimum_tmp_bytes=minimum_tmp_bytes,
         )
-    if result.returncode != 0:
-        # The live symlinks were never touched — remove only the partial
-        # artifact so it can't be mistaken for a good build.
-        if output_path.exists():
-            try:
-                output_path.unlink()
-            except OSError:
-                pass
-        raise RuntimeError(
-            f"Build failed with exit code {result.returncode}; see {log_path}"
+        logger.info(
+            "Build storage: tmp=%s cache=%s",
+            build_env.get("APPTAINER_TMPDIR") or build_env.get("SINGULARITY_TMPDIR"),
+            build_env.get("APPTAINER_CACHEDIR")
+            or build_env.get("SINGULARITY_CACHEDIR"),
         )
+        with open(log_path, "wb") as log_fh:
+            result = subprocess.run(
+                build_args,
+                cwd=str(build_cwd),
+                env=build_env,
+                stdout=log_fh,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+        if result.returncode != 0:
+            # The live symlinks were never touched — remove only the partial
+            # artifact so it can't be mistaken for a good build.
+            if output_path.exists():
+                try:
+                    output_path.unlink()
+                except OSError:
+                    pass
+            raise RuntimeError(
+                f"Build failed with exit code {result.returncode}; see {log_path}"
+            )
 
     # Snapshot the recipe alongside the artifact ON SUCCESS, in lockstep
     # with the hash that describes it. Both used to be written at different
@@ -294,6 +299,7 @@ def _build_sif(
     # which is the only self-consistent thing to leave behind.
     shutil.copy2(resolved_def, image_dir / f"{name}.def")
     hash_file.write_text(current_hash + "\n")
+    output_path.with_suffix(".def-hash").write_text(current_hash + "\n")
 
     # Atomically publish the new build through both stable symlinks, before
     # prune so retention sees the new build as active and never prunes it.
@@ -396,6 +402,8 @@ def _build_sandbox(
         runtime=cmd,
         build_root=image_dir.parent,
     )
+    # The build works in place. Until it is complete the folder matches no recipe.
+    hash_file.unlink(missing_ok=True)
     with open(log_path, "wb") as log_fh:
         result = subprocess.run(
             build_args,

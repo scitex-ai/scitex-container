@@ -11,6 +11,8 @@ and is covered by the round-trip integration test (gated on apptainer).
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 
@@ -290,6 +292,105 @@ class TestCompareLocks:
         diff = lg.compare_locks(a, b)
         # Assert
         assert "numpy" in diff.summary()
+
+
+# Stand-ins for apptainer: `exec --cleanenv --no-home IMAGE COMMAND...` runs
+# COMMAND in a folder of small tools, so nothing of the host is asked.
+_RUNS = """#!/bin/sh
+shift 4
+PATH="TOOLS"; export PATH
+case "$1" in sh) exec /bin/sh "$2" "$3";; esac
+command -v "$1" >/dev/null || { echo "$1: not found" >&2; exit 255; }
+exec "$@"
+"""
+_CANNOT_RUN = """#!/bin/sh
+echo "FATAL: could not open image" >&2
+exit 255
+"""
+
+
+@pytest.fixture
+def image(tmp_path):
+    """Yields ``(sif, install, tool)``: install an apptainer, add a tool."""
+    bindir, tools = tmp_path / "bin", tmp_path / "tools"
+    bindir.mkdir()
+    tools.mkdir()
+    sif = tmp_path / "base.sif"
+    sif.write_text("image")
+
+    def put(folder, name, body):
+        (folder / name).write_text(body)
+        (folder / name).chmod(0o755)
+
+    def install(body):
+        put(bindir, "apptainer", body.replace("TOOLS", str(tools)))
+
+    def tool(name, body):
+        put(tools, name, "#!/bin/sh\n" + body + "\n")
+
+    saved = os.environ.get("PATH", "")
+    os.environ["PATH"] = f"{bindir}{os.pathsep}{saved}"
+    try:
+        yield sif, install, tool
+    finally:
+        os.environ["PATH"] = saved
+
+
+class TestCaptureLockTellsFailureFromEmpty:
+    """A failed look into the image is an error, not an empty version list."""
+
+    def test_image_that_cannot_run_is_an_error(self, image, tmp_path):
+        # Arrange
+        sif, install, _tool = image
+        install(_CANNOT_RUN)
+        ctx = pytest.raises(RuntimeError, match="could not open image")
+        # Act
+        # Assert
+        with ctx:
+            _lockgen().capture_lock(sif, tmp_path / "base.lock")
+
+    def test_tool_that_fails_is_an_error(self, image, tmp_path):
+        # Arrange
+        sif, install, tool = image
+        install(_RUNS)
+        tool("dpkg-query", "echo bash=5.2")
+        tool("pip", "echo pip is broken >&2; exit 1")
+        ctx = pytest.raises(RuntimeError, match="pip is broken")
+        # Act
+        # Assert
+        with ctx:
+            _lockgen().capture_lock(sif, tmp_path / "base.lock")
+
+    def test_image_without_any_listed_package_is_an_error(self, image, tmp_path):
+        # Arrange
+        sif, install, _tool = image
+        install(_RUNS)
+        ctx = pytest.raises(RuntimeError, match="no package")
+        # Act
+        # Assert
+        with ctx:
+            _lockgen().capture_lock(sif, tmp_path / "base.lock")
+
+    def test_missing_tools_are_no_error(self, image, tmp_path):
+        # Arrange
+        sif, install, tool = image
+        install(_RUNS)
+        tool("dpkg-query", "echo bash=5.2")
+        # Act
+        lock = _lockgen().capture_lock(sif, tmp_path / "base.lock")
+        # Assert
+        assert lock.version_set() == {"dpkg:bash": "5.2"}
+
+    def test_npm_list_with_complaints_still_counts(self, image, tmp_path):
+        # Arrange
+        sif, install, tool = image
+        install(_RUNS)
+        listing = '{"dependencies": {"npm": {"version": "10.0"}}}'
+        tool("npm", f"echo '{listing}'; echo missing peer >&2; exit 1")
+        # Act
+        lock = _lockgen().capture_lock(sif, tmp_path / "base.lock")
+        # Assert
+        assert lock.version_set() == {"node:npm": "10.0"}
 
 
 # EOF
