@@ -47,7 +47,9 @@ def _version_key(version: str) -> tuple:
     """Sort key: 1.9 < 1.10 < 2.0rc1 < 2.0 < 2.0-2."""
     release, rest = re.match(r"(\d+(?:\.\d+)*)?(.*)", version).groups()
     before = re.match(r"[-_.]?(dev|a|b|c|alpha|beta|pre|preview|rc)\d*\b", rest)
-    parts = [(int(n), "") if n else (-1, t) for n, t in re.findall(r"(\d+)|(\D+)", rest)]
+    parts = [
+        (int(n), "") if n else (-1, t) for n, t in re.findall(r"(\d+)|(\D+)", rest)
+    ]
     return [int(n) for n in (release or "0").split(".")], not before, parts
 
 

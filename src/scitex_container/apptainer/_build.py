@@ -263,7 +263,8 @@ def _build_sif(
         logger.info(
             "Build storage: tmp=%s cache=%s",
             build_env.get("APPTAINER_TMPDIR") or build_env.get("SINGULARITY_TMPDIR"),
-            build_env.get("APPTAINER_CACHEDIR") or build_env.get("SINGULARITY_CACHEDIR"),
+            build_env.get("APPTAINER_CACHEDIR")
+            or build_env.get("SINGULARITY_CACHEDIR"),
         )
         with open(log_path, "wb") as log_fh:
             result = subprocess.run(

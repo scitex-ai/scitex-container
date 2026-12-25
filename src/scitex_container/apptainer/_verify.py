@@ -135,7 +135,9 @@ def verify(
 
     # The lock that the build wrote belongs to the real file, not to a link.
     real_sif = sif_path.resolve()
-    own_lock = (Path(lock_dir) if lock_dir else real_sif.parent) / f"{real_sif.stem}.lock"
+    own_lock = (
+        Path(lock_dir) if lock_dir else real_sif.parent
+    ) / f"{real_sif.stem}.lock"
 
     if cmd and own_lock.exists():
         result.update(_verify_own_lock(real_sif, own_lock))

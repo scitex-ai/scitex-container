@@ -55,7 +55,9 @@ class TestCurrentSandboxLink:
         finally:
             os.chdir(saved)
         # Assert
-        assert (containers / "current-sandbox").resolve() == (tmp_path / "box").resolve()
+        assert (containers / "current-sandbox").resolve() == (
+            tmp_path / "box"
+        ).resolve()
 
     def test_sandbox_beside_the_link_keeps_a_short_target(self, containers):
         # Arrange
