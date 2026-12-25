@@ -255,7 +255,7 @@ def sandbox_cleanup_deprecated(ctx):
 @click.option(
     "--keep",
     "-k",
-    type=int,
+    type=click.IntRange(min=0),
     default=5,
     show_default=True,
     help="Number of recent sandboxes to keep.",

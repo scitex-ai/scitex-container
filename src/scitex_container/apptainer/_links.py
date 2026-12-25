@@ -21,8 +21,11 @@ def _place(path: Path) -> Path:
     return path.parent.resolve() / path.name
 
 
-def _steps(link: Path) -> list[Path]:
-    """Every path that ``link`` leads over, the end included."""
+def link_steps(link: Path) -> list[Path]:
+    """Every path that ``link`` leads over, the end included.
+
+    Empty when ``link`` is not a link.
+    """
     steps: list[Path] = []
     here = link
     while here.is_symlink() and len(steps) < _MAX_STEPS:
@@ -40,13 +43,14 @@ def linked_paths(folder: str | Path) -> dict[Path, Path]:
     ``OSError``: without knowing the links nothing may be deleted.
     """
     folder = Path(folder)
-    places = {folder.resolve(), folder.resolve().parent, folder.absolute().parent}
-    places |= {p for p in folder.resolve().iterdir() if p.is_dir() and not p.is_symlink()}
+    real = folder.resolve()
+    inside = [p for p in sorted(real.iterdir()) if p.is_dir() and not p.is_symlink()]
     found: dict[Path, Path] = {}
-    for place in sorted(places):
+    # Folders inside come last: of two links to one path, the outer one is kept.
+    for place in [real, real.parent, folder.absolute().parent, *inside]:
         for entry in place.iterdir():
             if entry.is_symlink():
-                for step in _steps(entry):
+                for step in link_steps(entry):
                     found.setdefault(step, entry)
     return found
 
@@ -54,6 +58,15 @@ def linked_paths(folder: str | Path) -> dict[Path, Path]:
 def link_to(path: str | Path, linked: dict[Path, Path]) -> Path | None:
     """The link that points to ``path`` (from ``linked_paths``), or None."""
     return linked.get(_place(Path(path)))
+
+
+def link_into(folder: str | Path, linked: dict[Path, Path]) -> Path | None:
+    """The link from outside that points to ``folder`` or into it, or None."""
+    folder = _place(Path(folder))
+    for target, link in linked.items():
+        if target.is_relative_to(folder) and not _place(link).is_relative_to(folder):
+            return link
+    return None
 
 
 # EOF

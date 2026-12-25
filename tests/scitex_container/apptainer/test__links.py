@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from scitex_container.apptainer._links import link_to, linked_paths
+from scitex_container.apptainer._links import link_into, link_to, linked_paths
 
 
 @pytest.fixture
@@ -89,6 +89,25 @@ def test_image_without_a_link_is_free(image):
     linked = linked_paths(image.parent)
     # Act
     found = link_to(image, linked)
+    # Assert
+    assert found is None
+
+
+def test_link_into_a_folder_is_found(image):
+    # Arrange
+    link = image.parent.parent / "base.sif"
+    link.symlink_to("base/base-1.sif")
+    # Act
+    found = link_into(image.parent, linked_paths(image.parent.parent))
+    # Assert
+    assert found == link
+
+
+def test_links_of_a_folder_itself_do_not_count(image):
+    # Arrange
+    (image.parent / "base.sif").symlink_to(image.name)
+    # Act
+    found = link_into(image.parent, linked_paths(image.parent.parent))
     # Assert
     assert found is None
 

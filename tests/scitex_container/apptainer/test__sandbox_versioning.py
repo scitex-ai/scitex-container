@@ -99,4 +99,45 @@ class TestCleanupSifs:
             sv.cleanup_sifs(images, keep=-1)
 
 
+@pytest.fixture
+def sandboxes(tmp_path):
+    """Three sandbox folders without a ``current-sandbox`` link."""
+    folder = tmp_path / "containers"
+    for day in (1, 2, 3):
+        (folder / f"sandbox-2026010{day}_000000").mkdir(parents=True)
+    return folder
+
+
+class TestCleanupSandboxes:
+    """Only sandboxes that nothing uses may go."""
+
+    def test_sandbox_with_a_link_one_folder_higher_is_kept(self, sandboxes):
+        # Arrange
+        link = sandboxes.parent / "live"
+        link.symlink_to("containers/sandbox-20260101_000000")
+        # Act
+        sv.cleanup_sandboxes(sandboxes, keep=0)
+        # Assert
+        assert link.exists()
+
+    def test_link_to_a_sandbox_elsewhere_does_not_stop_the_clean_up(
+        self, sandboxes, tmp_path
+    ):
+        # Arrange
+        (tmp_path / "elsewhere").mkdir()
+        (sandboxes / "sandbox-20260104_000000").symlink_to(tmp_path / "elsewhere")
+        # Act
+        removed = sv.cleanup_sandboxes(sandboxes, keep=0)
+        # Assert
+        assert len(removed) == 3
+
+    def test_negative_keep_is_refused(self, sandboxes):
+        # Arrange
+        refused = pytest.raises(ValueError, match="keep")
+        # Act
+        # Assert
+        with refused:
+            sv.cleanup_sandboxes(sandboxes, keep=-1)
+
+
 # EOF

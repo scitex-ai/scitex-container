@@ -18,6 +18,8 @@ from pathlib import Path
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
+from ._links import link_steps, link_to, linked_paths
+
 logger = slogging.getLogger(__name__)
 
 _VERSION_RE = re.compile(r"^scitex-v(.+)\.sif$")
@@ -111,8 +113,13 @@ def get_active_version(containers_dir: Path) -> str | None:
     if not link.is_symlink():
         return None
 
-    target = link.resolve()
-    return _parse_version(target)
+    # The version file can itself be a link into another store, so the last step
+    # alone does not tell the version.
+    for step in link_steps(link):
+        version = _parse_version(step)
+        if version is not None:
+            return version
+    return None
 
 
 @supports_return_as
@@ -290,8 +297,8 @@ def cleanup(
 ) -> list[Path]:
     """Remove old scitex-v*.sif files, keeping the N most recent.
 
-    Never removes the active version (current.sif target) or any
-    ``scitex-base-v*.sif`` base images.
+    Never removes the active version, any other file that a link points to, or
+    any ``scitex-base-v*.sif`` base images.
 
     Parameters
     ----------
@@ -304,23 +311,24 @@ def cleanup(
     -------
     list[Path]
         Paths of removed SIF files.
+
+    Raises
+    ------
+    ValueError
+        If ``keep`` is negative.
     """
+    if keep < 0:
+        raise ValueError(f"keep must be 0 or more, not {keep}")
     containers_dir = Path(containers_dir)
-    active = get_active_version(containers_dir)
+    linked = linked_paths(containers_dir)
     sifs = _versioned_sifs(containers_dir)
     removed: list[Path] = []
 
-    protected = set()
-    if active is not None:
-        protected.add(f"scitex-v{active}.sif")
-
     kept = 0
     for sif in sifs:
-        version = _parse_version(sif)
-        if version is None:
-            continue
-
-        if sif.name in protected:
+        link = link_to(sif, linked)
+        if link is not None:
+            logger.info("Kept %s: %s points to it", sif.name, link)
             continue
 
         if kept < keep:

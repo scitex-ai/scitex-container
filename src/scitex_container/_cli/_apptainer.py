@@ -347,7 +347,7 @@ def deploy(target_dir, containers_dir, dry_run, yes):
 @click.option(
     "--keep",
     "-k",
-    type=int,
+    type=click.IntRange(min=0),
     default=3,
     show_default=True,
     help="Number of recent versions to keep.",

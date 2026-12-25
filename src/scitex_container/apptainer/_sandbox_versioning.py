@@ -18,7 +18,7 @@ from pathlib import Path
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
-from ._links import link_to, linked_paths
+from ._links import link_into, link_to, linked_paths
 
 logger = slogging.getLogger(__name__)
 
@@ -211,7 +211,8 @@ def cleanup_sandboxes(
 ) -> list[Path]:
     """Remove old sandbox directories, keeping the N most recent.
 
-    Never removes the active sandbox (current-sandbox symlink target).
+    Never removes the active sandbox or any other that a link points to or
+    into. A sandbox that is itself a link to a folder elsewhere stays as well.
 
     Parameters
     ----------
@@ -224,19 +225,28 @@ def cleanup_sandboxes(
     -------
     list[Path]
         Paths of removed sandbox directories.
+
+    Raises
+    ------
+    ValueError
+        If ``keep`` is negative.
     """
+    if keep < 0:
+        raise ValueError(f"keep must be 0 or more, not {keep}")
     containers_dir = Path(containers_dir)
-    active = get_active_sandbox(containers_dir)
+    linked = linked_paths(containers_dir)
     sandboxes = _versioned_sandboxes(containers_dir)
     removed: list[Path] = []
 
     kept = 0
     for sb in sandboxes:
-        version = _parse_sandbox_version(sb)
-        if version is None:
+        if sb.is_symlink():
+            logger.warning("Kept %s: it is a link to a folder elsewhere", sb.name)
             continue
 
-        if version == active:
+        link = link_into(sb, linked)
+        if link is not None:
+            logger.info("Kept %s: %s points to it", sb.name, link)
             continue
 
         if kept < keep:

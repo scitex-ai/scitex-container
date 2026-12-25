@@ -29,6 +29,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Retention after a build keeps every build that a link points to, the inner boot link
   `<layer>/<layer>.sif` included. Until now only the top link counted, and the boot link could
   be left dangling. If the links cannot be read, nothing is removed and the log says so.
+- `cleanup()` and `cleanup_sandboxes()` keep whatever a link points to, and `keep` below 0 is
+  refused. Until now an active version behind a second link was not recognised and was deleted,
+  and `--keep -1` deleted everything else.
 
 ## [0.6.0] - 2026-12-23
 
