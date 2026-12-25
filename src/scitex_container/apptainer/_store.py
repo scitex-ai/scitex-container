@@ -30,6 +30,8 @@ from __future__ import annotations
 import datetime as _dt
 import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,11 +44,41 @@ logger = slogging.getLogger(__name__)
 # <layer>-<YYYY-MMDD-HHMMSS>.sif — the timestamp shape mirrors the
 # existing build-log timestamp (``_dt.strftime("%Y-%m%d-%H%M%S")``).
 _TS_RE = r"\d{4}-\d{4}-\d{6}"
+_TS_FORMAT = "%Y-%m%d-%H%M%S"
 
 
 def timestamp() -> str:
     """Return a fresh build timestamp string (``YYYY-MMDD-HHMMSS``)."""
-    return _dt.datetime.now().astimezone().strftime("%Y-%m%d-%H%M%S")
+    return _dt.datetime.now().astimezone().strftime(_TS_FORMAT)
+
+
+@contextmanager
+def claim_timestamp(layer_dir: str | Path, layer: str) -> Iterator[str]:
+    """Yield a ``<ts>`` that no other build of ``layer`` has, also at the same moment.
+
+    The claim is a small file in ``layer_dir`` that only one process can
+    create. If the present second is taken, by a running build or by an image,
+    the next free one is used. The file goes when the block ends; from then on
+    the finished image itself keeps the ``<ts>`` taken.
+    """
+    layer_dir = Path(layer_dir)
+    moment = _dt.datetime.now().astimezone()
+    while True:
+        ts = moment.strftime(_TS_FORMAT)
+        claim = layer_dir / f".{layer}-{ts}.claim"
+        try:
+            claim.touch(exist_ok=False)
+        except FileExistsError:
+            moment += _dt.timedelta(seconds=1)
+            continue
+        if not (layer_dir / f"{layer}-{ts}.sif").exists():
+            break
+        claim.unlink()
+        moment += _dt.timedelta(seconds=1)
+    try:
+        yield ts
+    finally:
+        claim.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)

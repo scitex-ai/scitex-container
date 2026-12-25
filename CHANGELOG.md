@@ -23,6 +23,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `sandbox purge-sifs` / `cleanup_sifs()` remove only versioned scitex images (`scitex-v*.sif`)
   and their backups, and never one that a link points to. Until now they also deleted the active
   image, base images and images of other projects, whatever `--keep` said, and `current.sif`.
+- Two builds of one image that start in the same second no longer share a file name. Until now
+  the clean-up after a failed build could delete the image that the other build had just
+  published.
 
 ## [0.6.0] - 2026-12-23
 

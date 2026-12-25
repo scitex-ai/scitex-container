@@ -116,6 +116,40 @@ class TestAtomicSymlink:
         assert list(tmp_path.glob(".*.tmp.*")) == []
 
 
+class TestClaimTimestamp:
+    """No two builds of one layer share a time stamp, and so a file name."""
+
+    def test_second_build_gets_another_stamp(self, tmp_path):
+        # Arrange
+        s = _store()
+        with s.claim_timestamp(tmp_path, "base") as first:
+            # Act
+            with s.claim_timestamp(tmp_path, "base") as second:
+                pass
+        # Assert
+        assert first != second
+
+    def test_stamp_of_an_existing_image_is_not_used_again(self, tmp_path):
+        # Arrange
+        s = _store()
+        with s.claim_timestamp(tmp_path, "base") as first:
+            (tmp_path / f"base-{first}.sif").write_bytes(b"image")
+        # Act
+        with s.claim_timestamp(tmp_path, "base") as second:
+            pass
+        # Assert
+        assert first != second
+
+    def test_claim_leaves_no_file(self, tmp_path):
+        # Arrange
+        s = _store()
+        # Act
+        with s.claim_timestamp(tmp_path, "base"):
+            pass
+        # Assert
+        assert list(tmp_path.iterdir()) == []
+
+
 class TestPointLatest:
     """point_latest writes a relative symlink to the timestamped build."""
 

@@ -453,4 +453,51 @@ class TestAutoFreezeIsArtifactScoped:
         assert base_sif.with_suffix(".lock").exists()
 
 
+# Writes the image, then fails a second later if the recipe says so.
+_FAKE_APPTAINER_BY_RECIPE = """#!/usr/bin/env bash
+[ "$1" = build ] || exit 0
+image="${@: -2:1}"; recipe="${@: -1}"
+cat "$recipe" > "$image"
+if grep -q FAIL "$recipe"; then sleep 1.2; exit 1; fi
+"""
+
+
+@pytest.fixture
+def good_image_beside_failing_build(tmp_path, fake_apptainer):
+    """Two builds of one image start in the same second; the slow one fails."""
+    import threading
+    import time
+
+    b, out_dir, good = _prepare(tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer)
+    bad = tmp_path / "bad.def"
+    bad.write_text("FAIL\n")
+
+    def fail():
+        try:
+            b.build(def_path=bad, output_dir=out_dir, image_name="base", force=True)
+        except RuntimeError:
+            pass
+
+    failing = threading.Thread(target=fail)
+    time.sleep(1.02 - time.time() % 1)  # just after a full second
+    failing.start()
+    time.sleep(0.3)
+    sif = b.build(def_path=good, output_dir=out_dir, image_name="base", force=True)
+    failing.join()
+    return sif
+
+
+class TestTwoBuildsInOneSecond:
+    """A failed build removes its own partial file and no other image."""
+
+    def test_good_image_survives_the_failed_build(
+        self, good_image_beside_failing_build
+    ):
+        # Arrange
+        sif = good_image_beside_failing_build
+        # Act
+        # Assert
+        assert sif.exists()
+
+
 # EOF

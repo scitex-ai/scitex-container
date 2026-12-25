@@ -159,9 +159,8 @@ def build_reproducible(
     """
     root = Path(root)
     cfg = config or load_config(root)
-    ts = _store.timestamp()
-    ap = _store.artifact_paths(root, layer, ts)
-    ap.layer_dir.mkdir(parents=True, exist_ok=True)
+    layer_dir = root / layer
+    layer_dir.mkdir(parents=True, exist_ok=True)
 
     # --- Step 1: rough build ------------------------------------------
     # Build straight into the timestamped artifact path. We bypass the
@@ -170,17 +169,19 @@ def build_reproducible(
     # artifact lands at <root>/<layer>-<ts>/<layer>-<ts>.sif, then move it
     # up into <root>/<layer>/. To keep the store flat we instead build to
     # a scratch dir and move the SIF into the timestamped slot.
-    _rough_build(
-        layer=layer,
-        ts=ts,
-        root=root,
-        canonical_sif=ap.sif,
-        build_log=ap.build_log,
-        def_path=def_path,
-        def_name=def_name,
-        force=force,
-        cwd=cwd,
-    )
+    with _store.claim_timestamp(layer_dir, layer) as ts:
+        ap = _store.artifact_paths(root, layer, ts)
+        _rough_build(
+            layer=layer,
+            ts=ts,
+            root=root,
+            canonical_sif=ap.sif,
+            build_log=ap.build_log,
+            def_path=def_path,
+            def_name=def_name,
+            force=force,
+            cwd=cwd,
+        )
 
     # Snapshot the rough def alongside (the recipe that produced this build).
     resolved_rough_def = _resolve_def(def_path, def_name)
