@@ -82,4 +82,94 @@ class TestCleanup:
             ver.cleanup(linked_store, keep=-1)
 
 
+# Stand-ins for sudo: a cp that stops halfway, and one that only looks complete.
+_SUDO = """#!/usr/bin/env bash
+if [ "$1" = cp ]; then
+    head -c 4 "${@: -2:1}" > "${@: -1}"
+    exit CODE
+fi
+exec "$@"
+"""
+
+
+@pytest.fixture
+def deployed(tmp_path):
+    """A source and a target that both hold 1.0, the target's being in use.
+
+    Yields ``(source, target, install)``; ``install`` puts a sudo on PATH.
+    """
+    source, target, bindir = (tmp_path / n for n in ("source", "target", "bin"))
+    for folder in (source, target, bindir):
+        folder.mkdir()
+    (source / "scitex-v1.0.sif").write_text("new image")
+    (source / "current.sif").symlink_to("scitex-v1.0.sif")
+    (target / "scitex-v1.0.sif").write_text("old image")
+    (target / "current.sif").symlink_to("scitex-v1.0.sif")
+    saved = os.environ.get("PATH", "")
+
+    def install(body):
+        (bindir / "sudo").write_text(body)
+        (bindir / "sudo").chmod(0o755)
+        os.environ["PATH"] = f"{bindir}{os.pathsep}{saved}"
+
+    try:
+        yield source, target, install
+    finally:
+        os.environ["PATH"] = saved
+
+
+def _deploy_and_fail(source, target):
+    try:
+        ver.deploy(source, target)
+    except RuntimeError as exc:
+        return exc
+    raise AssertionError("deploy was expected to fail")
+
+
+class TestDeploy:
+    """The image in use is replaced in one step, by a complete copy only."""
+
+    def test_new_image_arrives(self, deployed):
+        # Arrange
+        source, target, install = deployed
+        install('#!/usr/bin/env bash\nexec "$@"\n')
+        # Act
+        ver.deploy(source, target)
+        # Assert
+        assert (target / "current.sif").read_text() == "new image"
+
+    def test_open_image_is_not_written_to(self, deployed):
+        # Arrange
+        source, target, install = deployed
+        install('#!/usr/bin/env bash\nexec "$@"\n')
+        with open(target / "current.sif") as in_use:
+            # Act
+            ver.deploy(source, target)
+            seen = in_use.read()
+        # Assert
+        assert seen == "old image"
+
+    @pytest.mark.parametrize("code", ["0", "1"])
+    def test_old_image_survives_an_incomplete_copy(self, deployed, code):
+        # Arrange
+        source, target, install = deployed
+        install(_SUDO.replace("CODE", code))
+        # Act
+        _deploy_and_fail(source, target)
+        # Assert
+        assert (target / "current.sif").read_text() == "old image"
+
+    def test_incomplete_copy_is_removed(self, deployed):
+        # Arrange
+        source, target, install = deployed
+        install(_SUDO.replace("CODE", "1"))
+        # Act
+        _deploy_and_fail(source, target)
+        # Assert
+        assert sorted(p.name for p in target.iterdir()) == [
+            "current.sif",
+            "scitex-v1.0.sif",
+        ]
+
+
 # EOF

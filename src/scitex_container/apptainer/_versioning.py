@@ -9,6 +9,7 @@ Supports both SIF images (scitex-v*.sif) and sandbox directories
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from datetime import datetime
@@ -225,6 +226,27 @@ def rollback(
     return previous
 
 
+def _deploy_file(source: Path, target_dir: Path) -> None:
+    """Copy ``source`` into ``target_dir`` with sudo, all or nothing.
+
+    The copy is made under a temporary name, compared with the source and then
+    renamed, so an image that is in use there is never written to.
+    """
+    logger.info("Deploying %s to %s", source.name, target_dir)
+    target = target_dir / source.name
+    partial = target_dir / f".{source.name}.partial-{os.getpid()}"
+    try:
+        subprocess.run(["sudo", "cp", str(source), str(partial)], check=True)
+        subprocess.run(["sudo", "cmp", str(source), str(partial)], check=True)
+        subprocess.run(["sudo", "mv", "-Tf", str(partial), str(target)], check=True)
+    except subprocess.CalledProcessError as exc:
+        subprocess.run(["sudo", "rm", "-f", str(partial)], check=False)
+        raise RuntimeError(
+            f"Could not copy {source.name} to {target_dir}; "
+            f"what was there is unchanged: {exc}"
+        ) from exc
+
+
 @supports_return_as
 def deploy(
     source_dir: Path,
@@ -234,7 +256,8 @@ def deploy(
 
     Copies the currently active ``scitex-v*.sif`` and the latest
     ``scitex-base-v*.sif`` to *target_dir*, then recreates the
-    ``current.sif`` symlink there. Uses sudo for the copy.
+    ``current.sif`` symlink there. Uses sudo for the copy. An image that is
+    already there stays in place until the new copy is complete and checked.
 
     Parameters
     ----------
@@ -267,24 +290,15 @@ def deploy(
         reverse=True,
     )
 
-    subprocess.run(
-        ["sudo", "mkdir", "-p", str(target_dir)],
-        check=True,
-    )
+    try:
+        subprocess.run(["sudo", "mkdir", "-p", str(target_dir)], check=True)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Could not create {target_dir}: {exc}") from exc
 
-    logger.info("Deploying %s to %s", active_sif.name, target_dir)
-    subprocess.run(
-        ["sudo", "cp", str(active_sif), str(target_dir / active_sif.name)],
-        check=True,
-    )
+    _deploy_file(active_sif, target_dir)
 
     if base_sifs:
-        base_sif = base_sifs[0]
-        logger.info("Deploying %s to %s", base_sif.name, target_dir)
-        subprocess.run(
-            ["sudo", "cp", str(base_sif), str(target_dir / base_sif.name)],
-            check=True,
-        )
+        _deploy_file(base_sifs[0], target_dir)
 
     switch_version(active, target_dir, use_sudo=True)
     logger.info("Deploy complete: version %s", active)

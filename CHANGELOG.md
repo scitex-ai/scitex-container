@@ -32,6 +32,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `cleanup()` and `cleanup_sandboxes()` keep whatever a link points to, and `keep` below 0 is
   refused. Until now an active version behind a second link was not recognised and was deleted,
   and `--keep -1` deleted everything else.
+- `deploy()` copies an image under a temporary name, compares it with the source and only then
+  puts it in place. Until now it wrote over the file in use, so a full disk left a cut-off image
+  and running containers saw their image change. A failed copy now ends in a plain error
+  message.
 
 ## [0.6.0] - 2026-12-23
 
