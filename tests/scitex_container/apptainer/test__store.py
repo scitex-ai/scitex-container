@@ -11,7 +11,10 @@ prune / marker logic is exercised against the real filesystem.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+
+import pytest
 
 
 def _store():
@@ -60,6 +63,92 @@ class TestArtifactPaths:
         ap = s.artifact_paths(tmp_path, "sac-base", "2026-0524-101500")
         # Assert
         assert ap.latest_symlink == tmp_path / "sac-base.sif"
+
+
+class TestAtomicSymlink:
+    """atomic_symlink — the SSOT safe-swap primitive."""
+
+    def test_creates_symlink_at_link_path(self, tmp_path):
+        # Arrange
+        s = _store()
+        (tmp_path / "target.sif").write_bytes(b"x")
+        link = tmp_path / "latest.sif"
+        # Act
+        s.atomic_symlink(link, "target.sif")
+        # Assert
+        assert link.is_symlink()
+
+    def test_target_written_verbatim(self, tmp_path):
+        # Arrange
+        s = _store()
+        link = tmp_path / "latest.sif"
+        # Act
+        s.atomic_symlink(link, Path("sub") / "target.sif")
+        # Assert
+        assert str(link.readlink()) == str(Path("sub") / "target.sif")
+
+    def test_replaces_existing_symlink(self, tmp_path):
+        # Arrange
+        s = _store()
+        link = tmp_path / "latest.sif"
+        s.atomic_symlink(link, "old.sif")
+        # Act
+        s.atomic_symlink(link, "new.sif")
+        # Assert
+        assert str(link.readlink()) == "new.sif"
+
+    def test_replaces_existing_real_file(self, tmp_path):
+        # Arrange — a pre-atomic-layout real file at the link path
+        s = _store()
+        link = tmp_path / "latest.sif"
+        link.write_bytes(b"real-file")
+        # Act
+        s.atomic_symlink(link, "new.sif")
+        # Assert
+        assert link.is_symlink() and str(link.readlink()) == "new.sif"
+
+    def test_no_leftover_temp_files(self, tmp_path):
+        # Arrange
+        s = _store()
+        link = tmp_path / "latest.sif"
+        # Act
+        s.atomic_symlink(link, "target.sif")
+        # Assert — the temp symlink was consumed by os.replace
+        assert list(tmp_path.glob(".*.tmp.*")) == []
+
+
+class TestClaimTimestamp:
+    """No two builds of one layer share a time stamp, and so a file name."""
+
+    def test_second_build_gets_another_stamp(self, tmp_path):
+        # Arrange
+        s = _store()
+        with s.claim_timestamp(tmp_path, "base") as first:
+            # Act
+            with s.claim_timestamp(tmp_path, "base") as second:
+                pass
+        # Assert
+        assert first != second
+
+    def test_stamp_of_an_existing_image_is_not_used_again(self, tmp_path):
+        # Arrange
+        s = _store()
+        with s.claim_timestamp(tmp_path, "base") as first:
+            (tmp_path / f"base-{first}.sif").write_bytes(b"image")
+        # Act
+        with s.claim_timestamp(tmp_path, "base") as second:
+            pass
+        # Assert
+        assert first != second
+
+    def test_claim_leaves_no_file(self, tmp_path):
+        # Arrange
+        s = _store()
+        # Act
+        with s.claim_timestamp(tmp_path, "base"):
+            pass
+        # Assert
+        assert list(tmp_path.iterdir()) == []
 
 
 class TestPointLatest:
@@ -284,6 +373,18 @@ class TestPrune:
         # Assert
         assert not (tmp_path / "base" / "base-2026-0524-100000.lock").exists()
 
+    def test_prune_deletes_preserved_verify_build_log(self, tmp_path):
+        # Arrange
+        s = _store()
+        _make_build(tmp_path, "base", "2026-0524-100000")
+        _make_build(tmp_path, "base", "2026-0524-100001")
+        old = s.artifact_paths(tmp_path, "base", "2026-0524-100000")
+        old.verify_build_log.write_text("failed verify\n")
+        # Act
+        s.prune(tmp_path, "base", retain=1)
+        # Assert
+        assert old.verify_build_log.exists() is False
+
     def test_no_prune_when_under_retain(self, tmp_path):
         # Arrange
         s = _store()
@@ -292,6 +393,150 @@ class TestPrune:
         pruned = s.prune(tmp_path, "base", retain=10)
         # Assert
         assert pruned == []
+
+
+class TestPublishBothSymlinks:
+    """``publish`` swaps BOTH stable links — the boot path and the top link.
+
+    ``point_latest`` writes only the top-level link. Any caller that means
+    "make this build live" must write the inner boot link too, or runtimes
+    keep resolving the previous build while the store advertises the new
+    one.
+    """
+
+    def _mk_build(self, root, layer, ts):
+        layer_dir = root / layer
+        layer_dir.mkdir(parents=True, exist_ok=True)
+        sif = layer_dir / f"{layer}-{ts}.sif"
+        sif.write_bytes(b"fake-" + ts.encode())
+        return sif
+
+    def test_creates_inner_boot_symlink(self, tmp_path):
+        # Arrange
+        s = _store()
+        self._mk_build(tmp_path, "base", "2026-0812-100000")
+        # Act
+        s.publish(tmp_path, "base", "2026-0812-100000")
+        # Assert
+        assert (tmp_path / "base" / "base.sif").is_symlink()
+
+    def test_inner_boot_symlink_resolves_to_the_build(self, tmp_path):
+        # Arrange
+        s = _store()
+        sif = self._mk_build(tmp_path, "base", "2026-0812-100000")
+        # Act
+        s.publish(tmp_path, "base", "2026-0812-100000")
+        # Assert
+        assert (tmp_path / "base" / "base.sif").resolve() == sif.resolve()
+
+    def test_creates_top_level_symlink(self, tmp_path):
+        # Arrange
+        s = _store()
+        sif = self._mk_build(tmp_path, "base", "2026-0812-100000")
+        # Act
+        s.publish(tmp_path, "base", "2026-0812-100000")
+        # Assert
+        assert (tmp_path / "base.sif").resolve() == sif.resolve()
+
+    def test_both_targets_are_relative(self, tmp_path):
+        # Arrange
+        s = _store()
+        self._mk_build(tmp_path, "base", "2026-0812-100000")
+        # Act
+        s.publish(tmp_path, "base", "2026-0812-100000")
+        # Assert
+        assert not (tmp_path / "base" / "base.sif").readlink().is_absolute()
+
+    def test_republish_repoints_inner_link_to_newer_build(self, tmp_path):
+        # Arrange
+        s = _store()
+        self._mk_build(tmp_path, "base", "2026-0812-100000")
+        newer = self._mk_build(tmp_path, "base", "2026-0812-110000")
+        s.publish(tmp_path, "base", "2026-0812-100000")
+        # Act
+        s.publish(tmp_path, "base", "2026-0812-110000")
+        # Assert
+        assert (tmp_path / "base" / "base.sif").resolve() == newer.resolve()
+
+    def test_returns_the_real_sif(self, tmp_path):
+        # Arrange
+        s = _store()
+        sif = self._mk_build(tmp_path, "base", "2026-0812-100000")
+        # Act
+        published = s.publish(tmp_path, "base", "2026-0812-100000")
+        # Assert
+        assert published == sif
+
+    def test_missing_artifact_raises(self, tmp_path):
+        # Arrange
+        s = _store()
+        (tmp_path / "base").mkdir()
+        ctx = pytest.raises(FileNotFoundError)
+        # Act
+        # Assert
+        with ctx:
+            s.publish(tmp_path, "base", "2026-0812-100000")
+
+
+class TestPruneKeepsLinkedBuilds:
+    """Retention keeps every build that some link points to."""
+
+    @pytest.fixture
+    def five_builds(self, tmp_path):
+        root = tmp_path / "containers"
+        for day in range(1, 6):
+            _make_build(root, "base", f"2026-120{day}-000000")
+        return root
+
+    def test_target_of_the_inner_boot_link_is_kept(self, five_builds):
+        # Arrange
+        s = _store()
+        s.publish(five_builds, "base", "2026-1201-000000")
+        s.point_latest(five_builds, "base", "2026-1205-000000")
+        # Act
+        s.prune(five_builds, "base", retain=1)
+        # Assert
+        assert (five_builds / "base" / "base.sif").exists()
+
+    def test_target_of_an_unknown_link_is_kept(self, five_builds):
+        # Arrange
+        s = _store()
+        link = five_builds / "production.sif"
+        link.symlink_to("base/base-2026-1201-000000.sif")
+        # Act
+        s.prune(five_builds, "base", retain=1)
+        # Assert
+        assert link.exists()
+
+    def test_builds_without_a_link_still_go(self, five_builds):
+        # Arrange
+        s = _store()
+        s.publish(five_builds, "base", "2026-1201-000000")
+        # Act
+        pruned = s.prune(five_builds, "base", retain=1)
+        # Assert
+        assert pruned == ["2026-1204-000000", "2026-1203-000000", "2026-1202-000000"]
+
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")
+    def test_nothing_goes_when_the_links_are_unknown(self, five_builds):
+        # Arrange
+        s = _store()
+        closed = five_builds / "base" / "closed"
+        closed.mkdir(mode=0o000)
+        # Act
+        pruned = s.prune(five_builds, "base", retain=1)
+        closed.chmod(0o755)
+        # Assert
+        assert pruned == []
+
+    def test_negative_retain_is_refused(self, five_builds):
+        # Arrange
+        s = _store()
+        refused = pytest.raises(ValueError, match="retain")
+        # Act
+        # Assert
+        with refused:
+            s.prune(five_builds, "base", retain=-1)
 
 
 # EOF

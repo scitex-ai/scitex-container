@@ -11,6 +11,8 @@ and is covered by the round-trip integration test (gated on apptainer).
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 
@@ -20,9 +22,14 @@ def _lockgen():
     return lg
 
 
-def _make_lock(pip=None, dpkg=None, node=""):
+def _make_lock(pip=None, dpkg=None, node="", pip_executable=""):
     lg = _lockgen()
-    return lg.Lock(pip=pip or {}, dpkg=dpkg or {}, node=node)
+    return lg.Lock(
+        pip=pip or {},
+        dpkg=dpkg or {},
+        node=node,
+        pip_executable=pip_executable,
+    )
 
 
 class TestVersionSet:
@@ -109,6 +116,17 @@ class TestWriteReadRoundTrip:
         # Assert
         assert "[pip]" in path.read_text()
 
+    def test_pip_executable_survives_round_trip(self, tmp_path):
+        # Arrange
+        lg = _lockgen()
+        lock = _make_lock(pip_executable="/opt/venv-sac/bin/pip")
+        path = tmp_path / "x.lock"
+        lg.write_lock(lock, path)
+        # Act
+        reloaded = lg.read_lock(path)
+        # Assert
+        assert reloaded.pip_executable == "/opt/venv-sac/bin/pip"
+
 
 class TestGenerateLockedDef:
     """generate_locked_def emits a pinned %post stanza."""
@@ -161,6 +179,34 @@ class TestGenerateLockedDef:
         # Assert
         assert "scitex-container: pinned pip versions" in out.read_text()
 
+    def test_locked_def_does_not_uninstall_distro_owned_packages(
+        self, tmp_path, rough_def
+    ):
+        # Arrange: pyparsing is installed by apt in Ubuntu base images and
+        # therefore has no pip RECORD file to support uninstallation.
+        lg = _lockgen()
+        lock = _make_lock(pip={"pyparsing": "3.3.2"})
+        out = tmp_path / "locked.def"
+        # Act
+        lg.generate_locked_def(rough_def, lock, out)
+        # Assert
+        assert '"$_pip" install --ignore-installed --no-deps' in out.read_text()
+
+    def test_locked_def_replays_into_captured_pip_environment(
+        self, tmp_path, rough_def
+    ):
+        # Arrange
+        lg = _lockgen()
+        lock = _make_lock(
+            pip={"pyparsing": "3.3.2"},
+            pip_executable="/opt/venv-sac/bin/pip",
+        )
+        out = tmp_path / "locked.def"
+        # Act
+        lg.generate_locked_def(rough_def, lock, out)
+        # Assert
+        assert "_pip=/opt/venv-sac/bin/pip" in out.read_text()
+
 
 class TestCompareLocks:
     """compare_locks — the round-trip gate."""
@@ -170,6 +216,18 @@ class TestCompareLocks:
         lg = _lockgen()
         a = _make_lock(pip={"numpy": "2.1.0"}, dpkg={"libc6": "2.39"})
         b = _make_lock(pip={"numpy": "2.1.0"}, dpkg={"libc6": "2.39"})
+        # Act
+        diff = lg.compare_locks(a, b)
+        # Assert
+        assert diff.identical is True
+
+    def test_pip_executable_location_is_not_content_drift(self):
+        # Arrange
+        lg = _lockgen()
+        a = _make_lock(pip={"numpy": "2.1.0"}, pip_executable="/usr/bin/pip")
+        b = _make_lock(
+            pip={"numpy": "2.1.0"}, pip_executable="/opt/venv/bin/pip"
+        )
         # Act
         diff = lg.compare_locks(a, b)
         # Assert
@@ -234,6 +292,105 @@ class TestCompareLocks:
         diff = lg.compare_locks(a, b)
         # Assert
         assert "numpy" in diff.summary()
+
+
+# Stand-ins for apptainer: `exec --cleanenv --no-home IMAGE COMMAND...` runs
+# COMMAND in a folder of small tools, so nothing of the host is asked.
+_RUNS = """#!/bin/sh
+shift 4
+PATH="TOOLS"; export PATH
+case "$1" in sh) exec /bin/sh "$2" "$3";; esac
+command -v "$1" >/dev/null || { echo "$1: not found" >&2; exit 255; }
+exec "$@"
+"""
+_CANNOT_RUN = """#!/bin/sh
+echo "FATAL: could not open image" >&2
+exit 255
+"""
+
+
+@pytest.fixture
+def image(tmp_path):
+    """Yields ``(sif, install, tool)``: install an apptainer, add a tool."""
+    bindir, tools = tmp_path / "bin", tmp_path / "tools"
+    bindir.mkdir()
+    tools.mkdir()
+    sif = tmp_path / "base.sif"
+    sif.write_text("image")
+
+    def put(folder, name, body):
+        (folder / name).write_text(body)
+        (folder / name).chmod(0o755)
+
+    def install(body):
+        put(bindir, "apptainer", body.replace("TOOLS", str(tools)))
+
+    def tool(name, body):
+        put(tools, name, "#!/bin/sh\n" + body + "\n")
+
+    saved = os.environ.get("PATH", "")
+    os.environ["PATH"] = f"{bindir}{os.pathsep}{saved}"
+    try:
+        yield sif, install, tool
+    finally:
+        os.environ["PATH"] = saved
+
+
+class TestCaptureLockTellsFailureFromEmpty:
+    """A failed look into the image is an error, not an empty version list."""
+
+    def test_image_that_cannot_run_is_an_error(self, image, tmp_path):
+        # Arrange
+        sif, install, _tool = image
+        install(_CANNOT_RUN)
+        ctx = pytest.raises(RuntimeError, match="could not open image")
+        # Act
+        # Assert
+        with ctx:
+            _lockgen().capture_lock(sif, tmp_path / "base.lock")
+
+    def test_tool_that_fails_is_an_error(self, image, tmp_path):
+        # Arrange
+        sif, install, tool = image
+        install(_RUNS)
+        tool("dpkg-query", "echo bash=5.2")
+        tool("pip", "echo pip is broken >&2; exit 1")
+        ctx = pytest.raises(RuntimeError, match="pip is broken")
+        # Act
+        # Assert
+        with ctx:
+            _lockgen().capture_lock(sif, tmp_path / "base.lock")
+
+    def test_image_without_any_listed_package_is_an_error(self, image, tmp_path):
+        # Arrange
+        sif, install, _tool = image
+        install(_RUNS)
+        ctx = pytest.raises(RuntimeError, match="no package")
+        # Act
+        # Assert
+        with ctx:
+            _lockgen().capture_lock(sif, tmp_path / "base.lock")
+
+    def test_missing_tools_are_no_error(self, image, tmp_path):
+        # Arrange
+        sif, install, tool = image
+        install(_RUNS)
+        tool("dpkg-query", "echo bash=5.2")
+        # Act
+        lock = _lockgen().capture_lock(sif, tmp_path / "base.lock")
+        # Assert
+        assert lock.version_set() == {"dpkg:bash": "5.2"}
+
+    def test_npm_list_with_complaints_still_counts(self, image, tmp_path):
+        # Arrange
+        sif, install, tool = image
+        install(_RUNS)
+        listing = '{"dependencies": {"npm": {"version": "10.0"}}}'
+        tool("npm", f"echo '{listing}'; echo missing peer >&2; exit 1")
+        # Act
+        lock = _lockgen().capture_lock(sif, tmp_path / "base.lock")
+        # Assert
+        assert lock.version_set() == {"node:npm": "10.0"}
 
 
 # EOF

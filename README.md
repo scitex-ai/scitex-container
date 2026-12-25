@@ -16,11 +16,12 @@
 <p align="center">
   <a href="https://pypi.org/project/scitex-container/"><img src="https://img.shields.io/pypi/v/scitex-container?label=pypi" alt="pypi"></a>
   <a href="https://pypi.org/project/scitex-container/"><img src="https://img.shields.io/pypi/pyversions/scitex-container?label=python" alt="python"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/ci.yml?branch=develop&label=docs" alt="docs"></a>
+  <a href='https://scitex-container.readthedocs.io/en/latest/'><img src='https://img.shields.io/readthedocs/scitex-container?label=docs' alt='Read the Docs'></a>
+  <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/rtd-sphinx-build-on-ubuntu-latest.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/rtd-sphinx-build-on-ubuntu-latest.yml?branch=develop&label=docs" alt="docs"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/ci.yml?branch=develop&label=tests" alt="tests"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/ci.yml?branch=develop&label=install-check" alt="install-check"></a>
+  <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml?branch=develop&label=tests" alt="tests"></a>
+  <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/import-smoke-on-ubuntu-py3-12.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/import-smoke-on-ubuntu-py3-12.yml?branch=develop&label=install-check" alt="install-check"></a>
   <a href="https://github.com/ywatanabe1989/scitex-container/actions/workflows/newb-docs-quality-on-ubuntu-latest.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-container/newb-docs-quality-on-ubuntu-latest.yml?branch=develop&label=quality" alt="quality"></a>
   <a href="https://codecov.io/gh/ywatanabe1989/scitex-container"><img src="https://img.shields.io/codecov/c/github/ywatanabe1989/scitex-container/develop?label=cov" alt="cov"></a>
 </p>
@@ -30,70 +31,118 @@
 
 ## Problem and Solution
 
+
+
+
 | # | Problem | Solution |
 |---|---------|----------|
 | 1 | **"Reproducible" containers drift** -- `Dockerfile` builds a different image each time because `apt-get install python3` floats | **Versioned SIF** -- `scitex-container build` pins the image content hash; `switch-version 2.19.5` is an atomic symlink flip |
-| 2 | **Rollback requires docker tags + manual surgery** -- something breaks in prod; reverting to yesterday's container is 15 minutes of yak-shaving | **`rollback` is one command** -- previous active SIF restored; sandbox state preserved |
+| 2 | **Rollback is one command** -- something breaks in prod; reverting to yesterday's container is 15 minutes of yak-shaving with docker tags and manual surgery | **`rollback` is one command** -- previous active SIF restored; sandbox state preserved |
 | 3 | **Paper "env" is `pip freeze`** -- useless without the python version, OS libs, CUDA driver | **`env_snapshot()`** -- full reproducibility capsule: container tag + pip freeze + conda env + apt packages + git commits, serialized as a single file for manuscript attachments |
-
-## Architecture
-
-```
-scitex-container/
-├── src/scitex_container/
-│   ├── __init__.py              # apptainer, docker, host, env_snapshot
-│   ├── apptainer/
-│   │   ├── _build.py            # build SIF from def file (pinned hash)
-│   │   ├── _versions.py         # list / switch / rollback (atomic symlink)
-│   │   ├── _verify.py           # SIF + lock-file integrity
-│   │   └── _exec.py             # build_exec_args for cloud terminal
-│   ├── docker/                  # rebuild / restart compose services
-│   ├── host/                    # TeX Live, ImageMagick, bind mounts
-│   ├── _snapshot.py             # env_snapshot(): pip + conda + apt + git
-│   ├── _cli/                    # scitex-container entrypoint
-│   └── _mcp_tools/              # MCP server (opt-in)
-└── tests/
-```
-
-## Installation
-
-Requires Python >= 3.10.
-
-```bash
-pip install scitex-container
-```
-
-With MCP server support (for AI agent integration):
-
-```bash
-pip install scitex-container[mcp]
-```
-
-Full installation:
-
-```bash
-pip install scitex-container[all]
-```
 
 ## Quick Start
 
+See [container deployment](container/README.md) for the Windows Docker Desktop,
+Linux Apptainer, and Podman setup guides.
+
+
+
+
 ```bash
 # Unified status dashboard
-scitex-container status
+scitex-container show-status
 
 # Build Apptainer SIF from definition file
-scitex-container build --def-name scitex-final
+scitex-container apptainer build scitex-final
 
 # Version management
-scitex-container list
-scitex-container switch 2.19.5
-scitex-container rollback
+scitex-container apptainer list
+scitex-container apptainer switch 2.19.5
+scitex-container apptainer rollback
 
 # Show all commands
 scitex-container --help-recursive
 ```
 
+## Demo
+
+
+
+
+```mermaid
+sequenceDiagram
+    participant U as user
+    participant SC as scitex-container
+    participant FS as /opt/containers
+    U->>SC: apptainer build --def-name scitex-final
+    SC->>FS: scitex-final.sif (pinned)
+    U->>SC: apptainer switch 2.19.5
+    SC->>FS: current.sif -> scitex-final-2.19.5.sif
+    U->>SC: apptainer rollback
+    SC->>FS: current.sif -> scitex-final-2.19.6.sif
+    U->>SC: save-env-snapshot
+    SC-->>U: snapshot.json (SIF hash + pip + dpkg + git + host)
+```
+
+<p align="center"><sub><b>Figure 2.</b> Typical session: build a pinned SIF, flip the active version, roll back on failure, and capture a reproducibility snapshot for the manuscript.</sub></p>
+
+## Installation
+
+
+
+
+```bash
+uv pip install "scitex-container[all]"
+```
+
+Requires Python >= 3.10.
+
+<details>
+<summary><b>Per-module extras</b></summary>
+
+<br>
+
+| Extra | Pulls in |
+|---|---|
+| `mcp` | fastmcp (MCP server for agents) |
+| `all` | `mcp` (recommended) |
+| `dev` | pytest, pytest-cov, pytest-timeout + every optional dep so the test suite runs |
+| `docs` | Sphinx + RTD theme + myst-parser (docs build only) |
+
+```bash
+uv pip install "scitex-container[mcp]"   # MCP server only
+uv pip install -e ".[dev]"               # editable install for contributors
+```
+
+</details>
+
+## Architecture
+
+
+
+
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 20, 'rankSpacing': 40, 'curve': 'linear'}, 'themeVariables': {'fontSize': '12px'}}}%%
+flowchart LR
+    DEF[".def recipe"] --> BUILD["apptainer build"]
+    BUILD --> SIF["scitex-v*.sif"]
+    SIF --> FREEZE["freeze locks"]
+    FREEZE --> VERIFY["verify gate"]
+    VERIFY --> STORE["versioned store"]
+    STORE --> SWITCH{"switch / rollback"}
+    SWITCH --> ACTIVE["current.sif"]
+    ACTIVE --> DEPLOY["deploy to prod"]
+    ACTIVE --> SB["sandbox create"]
+    SB --> MAINT["maintain / update"]
+    MAINT --> SIF2["to-sif"]
+```
+
+<p align="center"><sub><b>Figure 1.</b> Reproducible container lifecycle: a .def recipe builds a pinned SIF, lock files freeze its contents, the verify gate checks integrity, the versioned store keeps history, and switch/rollback flips the active symlink atomically.</sub></p>
+
 ## Four Interfaces
+
+
+
 
 <details open>
 <summary><strong>Python API</strong></summary>
@@ -101,27 +150,39 @@ scitex-container --help-recursive
 <br>
 
 ```python
-import scitex_container
+import scitex_container as ctr
 
 # Apptainer container management
-scitex_container.apptainer.build(def_name="scitex-final", sandbox=True)
-scitex_container.apptainer.list_versions(containers_dir="/opt/containers")
-scitex_container.apptainer.switch_version("2.19.5", containers_dir="/opt/containers")
-scitex_container.apptainer.rollback(containers_dir="/opt/containers")
+ctr.apptainer.build(def_name="scitex-final", sandbox=True)
+ctr.apptainer.list_versions(containers_dir="/opt/containers")
+ctr.apptainer.switch_version("2.19.5", containers_dir="/opt/containers")
+ctr.apptainer.rollback(containers_dir="/opt/containers")
+
+# Reproducible build round-trip (rough build + freeze + lock + verify)
+result = ctr.apptainer.build_reproducible(
+    layer="sac-base",
+    root="/opt/containers",
+    def_path="recipes/apptainer-base.def",
+)
+print(f"Verified: {result.verified}")
+
+# Use-time verify gate
+status = ctr.apptainer.check_verified("/opt/containers/sac-base.sif")
+print(f"State: {status.state}")
 
 # Host package management
-scitex_container.host.check_packages()
+ctr.host.check_packages()
 
 # Docker operations
-scitex_container.docker.rebuild(env="prod")
-scitex_container.docker.restart(env="prod")
+ctr.docker.rebuild(env="prod")
+ctr.docker.restart(env="prod")
 
 # Environment reproducibility snapshot
-snapshot = scitex_container.env_snapshot()
+snapshot = ctr.env_snapshot()
 ```
 
 <details>
-<summary><strong>Verification API</strong></summary>
+<summary><strong>Reproducible Build API</strong></summary>
 
 <br>
 
@@ -130,19 +191,57 @@ from pathlib import Path
 import scitex_container
 
 # Verify container integrity
-result = scitex_container.apptainer.verify(sif_path="/opt/containers/scitex-final.sif")
+result = scitex_container.apptainer.verify(
+    sif_path="/opt/containers/scitex-final.sif"
+)
 # Returns: {sif, def_origin, pip_lock, dpkg_lock, overall}
 
-# Command builder for scitex-cloud terminal integration
-args = scitex_container.apptainer.build_exec_args(
-    container_path="/opt/containers/scitex-final.sif",
-    username="user01",
-    host_user_dir=Path("/data/users/user01"),
-    host_project_dir=Path("/data/projects/proj01"),
-    project_slug="proj01",
-    texlive_prefix="/usr",
+# Full reproducible round-trip
+rt_result = scitex_container.apptainer.build_reproducible(
+    layer="sac-base",
+    root="/opt/containers",
+    def_name="apptainer-base",
+    verify=True,
+    keep=False,
+)
+# rt_result.verified is True/None; rt_result.diff shows any drift
+
+# Use-time gate
+status = scitex_container.apptainer.check_verified(
+    "/opt/containers/sac-base.sif",
+    require_verified=True,
 )
 ```
+
+### Sessions without network
+
+With `network="none"`, `build_exec_args()`, `build_srun_command()` and
+`build_instance_start_script()` start a container that has only a loopback
+interface and no name lookup. Only the instance start script checks this, before
+it prints `INSTANCE_READY`; if the check fails or
+cannot run, it stops the instance and exits non-zero. `"none"` does not hide
+bound files, does not affect processes outside the instance, and does not block
+Unix sockets in bound folders. See
+[the network policy page](src/scitex_container/_skills/scitex-container/21_network-policy.md).
+
+### Build storage
+
+Container builds do not silently depend on the host's `/tmp` or home
+filesystem. `scitex-container` resolves Apptainer/Singularity build storage in
+this order:
+
+1. an explicit runtime override (`APPTAINER_TMPDIR` /
+   `SINGULARITY_TMPDIR`),
+2. an explicit `TMPDIR`,
+3. scratch directories on the physical output-artifact filesystem.
+
+Explicit `APPTAINER_CACHEDIR` / `SINGULARITY_CACHEDIR` values are also
+preserved; otherwise the cache is colocated with the selected build storage.
+The resolved paths are logged for every build and are preserved through
+`sudo`. A reproducible verification also checks that its temp filesystem has
+at least the rough SIF's size free before launching the replay. This is a
+lower bound: Apptainer needs enough space for the whole uncompressed image and
+temporary files.
 
 </details>
 
@@ -154,13 +253,16 @@ args = scitex_container.apptainer.build_exec_args(
 <br>
 
 ```bash
-scitex-container status                 # Unified dashboard
-scitex-container build scitex-final     # Build SIF
-scitex-container list                   # List versions
-scitex-container switch 2.19.5         # Switch version
-scitex-container rollback              # Revert to previous
-scitex-container verify                # Verify SIF integrity
-scitex-container env-snapshot          # Reproducibility snapshot
+scitex-container show-status              # Unified dashboard
+scitex-container apptainer build           # Build SIF from .def
+scitex-container apptainer freeze          # Extract pip/dpkg/npm lock files
+scitex-container apptainer list            # List versioned SIFs
+scitex-container apptainer switch VERSION  # Switch active SIF version
+scitex-container apptainer rollback        # Revert to previous version
+scitex-container apptainer deploy          # Copy active SIF to production
+scitex-container apptainer clean           # Remove old versions
+scitex-container apptainer verify          # Verify SIF integrity
+scitex-container save-env-snapshot         # Reproducibility snapshot
 ```
 
 <details>
@@ -169,8 +271,13 @@ scitex-container env-snapshot          # Reproducibility snapshot
 <br>
 
 ```bash
-scitex-container sandbox create --sif scitex-final.sif
-scitex-container sandbox maintain --sandbox scitex-sandbox/
+scitex-container sandbox create --source scitex-final.sif
+scitex-container sandbox maintain -s scitex-sandbox/ -- apt-get update
+scitex-container sandbox list -d ./containers
+scitex-container sandbox switch 20260301_120000
+scitex-container sandbox rollback
+scitex-container sandbox clean --keep 3
+scitex-container sandbox update -s scitex-sandbox/
 ```
 
 </details>
@@ -183,7 +290,7 @@ scitex-container sandbox maintain --sandbox scitex-sandbox/
 ```bash
 scitex-container host install          # Install TeX Live + ImageMagick
 scitex-container host check            # Verify host packages
-scitex-container host mounts           # Show configured bind mounts
+scitex-container host show-mounts      # Show configured bind mounts
 ```
 
 </details>
@@ -220,16 +327,22 @@ scitex-container mcp list-tools -vv
 
 | Tool | Description |
 |------|-------------|
-| `status` | Unified container/host status dashboard |
-| `build` | Build SIF from definition file |
-| `list` | List available container versions |
-| `switch` | Switch active container version |
-| `rollback` | Roll back to previous version |
-| `sandbox_create` | Create writable sandbox from SIF |
-| `docker_rebuild` | Rebuild Docker Compose services |
-| `host_install` | Install host-side packages |
-| `env_snapshot` | Capture reproducibility snapshot |
-| `verify` | Verify SIF integrity against lock files |
+| `container_build` | Build SIF or sandbox from .def file |
+| `container_list_versions` | List versioned SIFs with active marker |
+| `container_switch` | Switch active SIF version |
+| `container_rollback` | Roll back to previous SIF version |
+| `container_deploy` | Copy active SIF to production target dir |
+| `container_cleanup` | Remove old SIF versions (keep N most recent) |
+| `container_verify` | Verify SIF SHA256, .def origin, and lock files |
+| `container_status` | Unified dashboard: Apptainer + host + Docker |
+| `container_env_snapshot` | Capture environment snapshot |
+| `container_skills_get` | Get content of a bundled skill file |
+| `container_skills_list` | List bundled skill files |
+| `sandbox_create` | Convert SIF to writable timestamped sandbox |
+| `docker_rebuild` | Rebuild Docker images without cache |
+| `docker_restart` | Restart Docker containers |
+| `host_install` | Install TeXLive / ImageMagick on the host |
+| `host_check` | Check which host packages are installed |
 
 </details>
 
@@ -248,32 +361,19 @@ scitex-dev skills export --package scitex-container  # Export to Claude Code
 
 | Skill | Content |
 |-------|---------|
-| `quick-start` | Install and first-use examples |
-| `python-api` | Full Python API with signatures |
-| `cli-reference` | CLI commands reference |
-| `mcp-tools` | MCP tools for AI agents |
-| `environment` | Environment variables |
+| `01_installation` | pip install + runtime deps + smoke verify |
+| `02_quick-start` | Build a SIF + snapshot environment |
+| `03_python-api` | Top-level Python surface (re-exports + submodules) |
+| `04_cli-reference` | Full `scitex-container` subcommand surface |
+| `11_mcp-tools` | MCP tools for AI agents |
+| `20_environment` | Environment variables |
 
 </details>
 
-## Demo
-
-```mermaid
-sequenceDiagram
-    participant U as user
-    participant SC as scitex-container
-    participant FS as /opt/containers
-    U->>SC: build --def-name scitex-final
-    SC->>FS: scitex-final-2.19.6.sif (pinned)
-    U->>SC: switch 2.19.5
-    SC->>FS: active.sif -> scitex-final-2.19.5.sif
-    U->>SC: rollback
-    SC->>FS: active.sif -> scitex-final-2.19.6.sif
-    U->>SC: env-snapshot
-    SC-->>U: snapshot.json (SIF hash + pip + conda + apt + git)
-```
-
 ## Part of SciTeX
+
+
+
 
 `scitex-container` is part of [**SciTeX**](https://scitex.ai). Install via
 the umbrella with `pip install scitex[container]` to use as

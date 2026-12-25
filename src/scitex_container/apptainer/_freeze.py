@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
-import scitex_logging as slogging
 import subprocess
 from pathlib import Path
 
+
+import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
 from ._utils import detect_container_cmd

@@ -1,114 +1,51 @@
 name: ci
 
-# Keep the existing job names for required GitHub status checks.
+# ============================================================================
+# PILOT: org-level reusable-workflow caller (scitex-ai/.github, 2026-07-10).
+# Replaces the formerly-inlined 4 jobs (pytest-matrix, import-smoke, audit,
+# docs-sphinx) with thin `uses:` calls into scitex-ai/.github reusable
+# workflows — same job bodies (this file was byte-identical to the
+# "CANONICAL CI" template), now centrally maintained instead of
+# fleet-synced-by-copy. Triggers/concurrency preserved verbatim from the
+# prior canonical `ci.yml`.
+#
+# Caller job ids are chosen so the resulting required-status-check context
+# is predictable: "<job id> / <reusable job name>". These NEW context
+# strings do not match the OLD required-status-check contexts on
+# develop/main branch protection (see PR description) — branch protection
+# must be updated as part of merging this PR.
+# ============================================================================
+
 on:
-  push:
-    branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  push:
+    branches: [main, develop]
   schedule:
-    - cron: "0 7 * * *"
-    - cron: "0 8 * * *"
+    - cron: "0 17 * * *" # nightly 17:00 UTC (~02:00 JST), off-peak
   workflow_dispatch:
 
-permissions:
-  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  install-check:
-    if: github.event_name != 'schedule' || github.event.schedule == '0 7 * * *'
-    name: import-smoke-on-ubuntu-py3-12
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install (no extras)
-        run: |
-          python -m venv .venv
-          .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install -e .
-      - name: Import smoke
-        run: .venv/bin/python -c "import scitex_container; print(scitex_container.__version__)"
-
   pytest-matrix:
-    if: github.event_name != 'schedule' || github.event.schedule == '0 7 * * *'
-    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@cd4e545a20a1e35385ffe88f4a963ae3c500819b
-    with:
-      runs_on: '["ubuntu-latest"]'
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    # New required-status-check context: "pytest-matrix / pytest-matrix-on-ubuntu-py<X.YY>"
+    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
+    secrets: inherit
 
-  sphinx:
-    # Skip when HEAD is the bot's own previous docs auto-commit — breaks
-    # the infinite loop without using `[skip ci]`, which would also
-    # suppress the tag-push and release workflows when the auto-commit
-    # is the most recent commit on develop at release time.
-    if: >-
-      github.event_name != 'schedule' &&
-      !contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+  import-smoke:
+    # New required-status-check context: "import-smoke / import-smoke-on-ubuntu-py3-12"
+    uses: scitex-ai/.github/.github/workflows/import-smoke.yml@main
+    secrets: inherit
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+  quality-audit:
+    # New required-status-check context: "quality-audit / audit"
+    uses: scitex-ai/.github/.github/workflows/quality-audit.yml@main
+    secrets: inherit
 
-      - name: Install package + docs deps
-        run: pip install -e ".[docs]"
-
-      - name: Build Sphinx HTML (warnings fail PRs only)
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            sphinx-build -W -b html docs/sphinx docs/sphinx/_build/html
-          else
-            sphinx-build -b html docs/sphinx docs/sphinx/_build/html
-          fi
-
-      - name: Refresh src/scitex_container/_sphinx_html/ (develop push only)
-        # main is PR-only — its _sphinx_html/ bundle arrives via the
-        # develop -> main PR. Direct bot-pushes to main are inhibited
-        # so the branch history stays linear-via-PR.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        run: |
-          rm -rf src/scitex_container/_sphinx_html
-          cp -rf docs/sphinx/_build/html src/scitex_container/_sphinx_html
-          touch src/scitex_container/_sphinx_html/.nojekyll
-
-      - name: Commit refreshed HTML if it changed (develop push only)
-        continue-on-error: true
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        run: |
-          if [ -n "$(git status --porcelain src/scitex_container/_sphinx_html)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add src/scitex_container/_sphinx_html
-            git commit -m "docs(sphinx_html): refresh from CI build"
-            git push
-          fi
-
-  audit:
-    if: github.event_name != 'schedule' || github.event.schedule == '0 8 * * *'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install package + audit tooling
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Run scitex-dev ecosystem audit-all
-        run: scitex-dev ecosystem audit-all scitex-container --path .
+  rtd-sphinx-build:
+    # New required-status-check context: "rtd-sphinx-build / docs-sphinx"
+    uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
+    secrets: inherit

@@ -347,7 +347,7 @@ def deploy(target_dir, containers_dir, dry_run, yes):
 @click.option(
     "--keep",
     "-k",
-    type=int,
+    type=click.IntRange(min=0),
     default=3,
     show_default=True,
     help="Number of recent versions to keep.",
@@ -404,6 +404,9 @@ def cleanup(keep, containers_dir, dry_run, yes):
 @click.option("--json", "as_json", is_flag=True, help="Output raw JSON.")
 def verify(sif_path, def_path, lock_dir, as_json):
     """Verify SIF integrity: hash, .def origin, and lock file consistency.
+
+    Exits with 0 only if something was compared and matches. NOT-CHECKED means
+    that there was nothing to compare the image with.
 
     \b
     Example:
@@ -476,7 +479,7 @@ def _print_verify_result(result: dict) -> None:
 
     click.echo()
     overall = result["overall"]
-    color = "green" if overall == "pass" else "red"
+    color = {"pass": "green", "not-checked": "yellow"}.get(overall, "red")
     click.secho(f"  Overall: {overall.upper()}", fg=color, bold=True)
 
 

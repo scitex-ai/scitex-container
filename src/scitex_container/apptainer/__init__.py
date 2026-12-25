@@ -14,6 +14,7 @@ from ._command_builder import (
     build_srun_command,
 )
 from ._config import ImageConfig, load_config
+from ._forward_port import forward_port
 from ._freeze import freeze
 from ._lockgen import (
     Lock,
@@ -23,6 +24,11 @@ from ._lockgen import (
     generate_locked_def,
     read_lock,
     write_lock,
+)
+from ._network import (
+    NETWORK_POLICIES,
+    instance_network_status,
+    list_instance_network_status,
 )
 from ._reproducible import (
     RoundTripResult,
@@ -98,6 +104,11 @@ __all__ = [
     "build_shell_in_allocation_command",
     "build_dev_pythonpath",
     "build_host_mount_binds",
+    # network policy
+    "NETWORK_POLICIES",
+    "instance_network_status",
+    "list_instance_network_status",
+    "forward_port",
     # freeze / status / verify
     "freeze",
     "status",
