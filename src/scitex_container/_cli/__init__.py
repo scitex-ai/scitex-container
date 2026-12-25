@@ -24,6 +24,7 @@ from ._apptainer import (
 )
 from ._docker import docker
 from ._env_snapshot import env_snapshot_cmd
+from ._forward_port import forward_port_cmd
 from ._host import host
 from ._mcp import mcp
 from ._sandbox import sandbox
@@ -153,6 +154,9 @@ main.add_command(status)
 
 # Clew reproducibility snapshot (save-env-snapshot)
 main.add_command(env_snapshot_cmd)
+
+# One opening into an instance without a network (forward-port)
+main.add_command(forward_port_cmd)
 
 # Hidden deprecation redirects for legacy top-level names
 main.add_command(_deprecated_top_level("status", "show-status"))

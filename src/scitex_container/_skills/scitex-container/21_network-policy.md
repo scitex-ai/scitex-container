@@ -69,6 +69,30 @@ container.
 `network="none"` they pass the flags to a container of their own and nothing
 confirms the result. Where that matters, start an instance and exec into it.
 
+## Reach a server inside
+
+An instance with `network="none"` has no port that anybody could connect to. Let
+the server listen on a Unix socket in a bound folder and pass a port on to it:
+
+```bash
+mkdir -m 700 /scratch/me/job-1        # bound into the instance, e.g. as /door
+# inside: the server listens on /door/server.sock
+scitex-container forward-port job-1 /scratch/me/job-1/server.sock --port 8000
+# FORWARDING 127.0.0.1:8000
+```
+
+In Python: `forward_port("job-1", "/scratch/me/job-1/server.sock", port=8000)`.
+It blocks until the instance ends, then removes the socket file.
+
+- The target is that one socket. Nothing in a connection can choose another.
+- The instance gets no way out; connections are only opened from outside.
+- The folder must be private (0700) and yours, and the socket yours; otherwise
+  it refuses. The path may have at most 107 bytes.
+- It asks for no password. Every user of the machine can reach 127.0.0.1, so
+  **the server itself must ask for a key.** `--host` with another address lets
+  other machines connect, and a warning says so.
+- The server may start later: until then a client sees its connection closed.
+
 ## Read the status
 
 ```python
