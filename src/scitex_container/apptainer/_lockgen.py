@@ -159,6 +159,10 @@ def capture_lock(
     ------
     FileNotFoundError
         If the SIF or the container command is missing.
+    RuntimeError
+        If the image cannot be run, if a package manager in it fails, or if
+        none lists a single package. No lock file is written then: an empty
+        lock would compare as identical to another empty one.
     """
     sif_path = Path(sif_path)
     if not sif_path.exists():
@@ -188,6 +192,9 @@ def capture_lock(
     )
     lock.node = node_out
 
+    if not lock.version_set():
+        raise RuntimeError(f"pip, dpkg and npm list no package in {sif_path}")
+
     write_lock(lock, lock_path)
     logger.info(
         "Captured lock: %d pip, %d dpkg, %d node packages",
@@ -207,16 +214,31 @@ def _exec_capture(cmd: str, sif_path: Path, argv: list[str]) -> str:
     ``PATH`` / ``PYTHONPATH`` / ``~/.local``, so ``pip freeze`` would
     capture the host environment and silently defeat reproducibility.
 
-    Returns the command's stdout, or ``""`` when it fails (e.g. the tool
-    is absent from this base image).
+    Returns the command's stdout, or ``""`` when the image has no such tool.
+    Raises ``RuntimeError`` when the image cannot be run or the tool fails.
     """
-    result = subprocess.run(
-        [cmd, "exec", "--cleanenv", "--no-home", str(sif_path), *argv],
-        capture_output=True,
-        text=True,
-        check=False,
+
+    def run(argv: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [cmd, "exec", "--cleanenv", "--no-home", str(sif_path), *argv],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    result = run(argv)
+    if result.returncode == 0:
+        return result.stdout
+    # npm also exits with an error when it only has remarks on the packages.
+    if argv[0] == "npm" and _parse_node_versions(result.stdout):
+        return result.stdout
+    asked = run(["sh", "-c", f"command -v {argv[0]} >/dev/null || echo absent"])
+    if asked.returncode == 0 and asked.stdout.strip() == "absent":
+        return ""
+    raise RuntimeError(
+        f"Could not run {argv[0]} in {sif_path} (exit code {result.returncode}): "
+        f"{result.stderr.strip() or asked.stderr.strip()}"
     )
-    return result.stdout if result.returncode == 0 else ""
 
 
 @supports_return_as

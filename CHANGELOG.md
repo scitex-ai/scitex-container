@@ -42,6 +42,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `rollback()` goes to the next lower version number and `rollback_sandbox()` to the sandbox
   built before. Until now the file date decided, so after a copy or a restore a roll-back could
   go to a newer version.
+- `capture_lock()` raises an error when the image cannot be run, when `pip`, `dpkg-query` or
+  `npm` in it fails, or when nothing is listed at all. Until now each of these gave an empty
+  lock, and two empty locks counted as a verified, identical rebuild. `npm list` output is also
+  kept when npm only complains about peer packages.
 
 ## [0.6.0] - 2026-12-23
 

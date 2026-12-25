@@ -256,8 +256,8 @@ case "$1" in
     printf 'fake sif\\n' > "$out"
     ;;
   exec)
-    # capture_lock introspects the SIF; answer with an empty version set.
-    printf ''
+    # capture_lock introspects the SIF; answer with one package.
+    printf 'demo==1.0\\n'
     ;;
 esac
 exit 0
