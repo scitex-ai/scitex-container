@@ -49,6 +49,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `verify` says `not-checked` (exit code 1) when there was nothing to compare the image with.
   Until now it said `pass`. It also reads the lock that the build itself writes
   (`<name>-<ts>.lock`); it only knew the file names of `freeze`.
+- `build`, `status` and `verify --def` compare the recipe with that of the image in use. Each
+  build now records the hash of its recipe beside its image (`<name>-<ts>.def-hash`). Until now
+  one hash per folder described the last build: after a roll-back `build` returned the old image
+  as up to date, and `status` always asked for a rebuild.
 
 ## [0.6.0] - 2026-12-23
 

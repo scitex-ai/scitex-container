@@ -500,4 +500,80 @@ class TestTwoBuildsInOneSecond:
         assert sif.exists()
 
 
+@pytest.fixture
+def two_recipes(tmp_path, fake_apptainer):
+    """Two builds from two recipes, then a roll-back to the first image.
+
+    Yields ``(b, out_dir, def_path, first)``; the recipe is the second one.
+    """
+    from scitex_container.apptainer import _store
+
+    b, out_dir, def_path = _prepare(tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer)
+    first = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+    def_path.write_text("Bootstrap: docker\nFrom: ubuntu:26.04\n")
+    b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+    _store.publish(out_dir, "base", first.stem.removeprefix("base-"))
+    return b, out_dir, def_path, first
+
+
+class TestUpToDateAfterRollback:
+    """Whether to build is decided by the recipe of the image in use."""
+
+    def test_image_of_another_recipe_is_not_up_to_date(self, two_recipes):
+        # Arrange
+        b, out_dir, def_path, _first = two_recipes
+        # Act
+        sif = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Assert
+        assert sif.read_text() == def_path.read_text()
+
+    def test_older_store_without_own_hashes_is_read_the_same(self, two_recipes):
+        # Arrange
+        b, out_dir, def_path, first = two_recipes
+        for own in (out_dir / "base").glob("base-*.def-hash"):
+            own.unlink()
+        # Act
+        sif = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Assert
+        assert sif != first
+
+    def test_unchanged_recipe_is_up_to_date(self, tmp_path, fake_apptainer):
+        # Arrange
+        b, out_dir, def_path = _prepare(
+            tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer
+        )
+        first = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Act
+        second = b.build(def_path=def_path, output_dir=out_dir, image_name="base")
+        # Assert
+        assert second == first
+
+    def test_verify_knows_the_recipe_after_a_rollback(self, two_recipes):
+        # Arrange
+        from scitex_container.apptainer import _verify
+
+        _b, out_dir, def_path, _first = two_recipes
+        # Act
+        result = _verify.verify(out_dir / "base.sif", def_path=def_path)
+        # Assert
+        assert "mismatch" in result["def_origin"]["detail"]
+
+
+class TestStatusAfterBuild:
+    """``status`` finds the recipe hash where the build wrote it."""
+
+    def test_fresh_build_needs_no_rebuild(self, tmp_path, fake_apptainer):
+        # Arrange
+        from scitex_container.apptainer import _status
+
+        b, out_dir, _def = _prepare(tmp_path, _FAKE_APPTAINER_BY_RECIPE, fake_apptainer)
+        recipe = out_dir / "base.def"
+        recipe.write_text("Bootstrap: docker\nFrom: ubuntu:24.04\n")
+        b.build(def_path=recipe, output_dir=out_dir, image_name="base")
+        # Act
+        rows = _status.status(out_dir)
+        # Assert
+        assert rows[0]["needs_rebuild"] is False
+
+
 # EOF

@@ -10,6 +10,7 @@ Artifact layout (per the operator-approved design)::
     └── <layer>/
         ├── <layer>-<ts>.sif        # canonical artifact (one per <ts>)
         ├── <layer>-<ts>.lock        # paired lock (full version set)
+        ├── <layer>-<ts>.def-hash    # sha256 of the recipe of this build
         ├── <layer>-<ts>.def         # locked def (used to reproduce)
         ├── <layer>-<ts>.verified    # OR .unverified (round-trip result)
         ├── <layer>-<ts>.keep        # optional: prune-protect dotfile
@@ -28,6 +29,7 @@ lock capture + locked-def generation live in ``_lockgen.py``.
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import os
 import re
 from collections.abc import Iterator
@@ -106,6 +108,10 @@ class ArtifactPaths:
     @property
     def lock(self) -> Path:
         return self.layer_dir / f"{self.layer}-{self.ts}.lock"
+
+    @property
+    def recipe_hash(self) -> Path:
+        return self.layer_dir / f"{self.layer}-{self.ts}.def-hash"
 
     @property
     def locked_def(self) -> Path:
@@ -368,12 +374,36 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
     return pruned
 
 
+def recipe_hash(sif: str | Path) -> str | None:
+    """SHA-256 of the recipe that ``sif`` was built from, or None if unknown.
+
+    Builds record it beside their image. For an older image, the hash of its
+    ``.rough.def`` counts, and else the folder's ``.def-hash``. That one belongs
+    to the last build, so it says nothing about an image that is not the newest.
+    """
+    sif = Path(sif).resolve()
+    own = sif.with_suffix(".def-hash")
+    if own.is_file():
+        return own.read_text().strip()
+    rough_def = sif.with_suffix(".rough.def")
+    if rough_def.is_file():
+        return hashlib.sha256(rough_def.read_bytes()).hexdigest()
+    m = re.match(rf"^(.+)-({_TS_RE})$", sif.stem)
+    if m and any(
+        b["ts"] > m.group(2) for b in list_builds(sif.parent.parent, sif.parent.name)
+    ):
+        return None
+    of_folder = sif.parent / ".def-hash"
+    return of_folder.read_text().strip() if of_folder.is_file() else None
+
+
 def _remove_build(root: Path, layer: str, ts: str) -> None:
     """Delete every artifact file for one ``(layer, ts)`` build."""
     ap = artifact_paths(root, layer, ts)
     for p in (
         ap.sif,
         ap.lock,
+        ap.recipe_hash,
         ap.locked_def,
         ap.verified_marker,
         ap.unverified_marker,

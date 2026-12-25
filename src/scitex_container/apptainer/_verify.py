@@ -14,6 +14,7 @@ import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
 from ._lockgen import read_image, read_lock
+from ._store import recipe_hash
 from ._utils import detect_container_cmd
 
 logger = slogging.getLogger(__name__)
@@ -94,21 +95,20 @@ def verify(
     # --- Check 2: .def origin ---
     if def_path is not None:
         def_path = Path(def_path)
-        hash_file = sif_path.parent / ".def-hash"
+        stored_hash = recipe_hash(sif_path)
 
         if not def_path.exists():
             result["def_origin"] = {
                 "status": "fail",
                 "detail": f".def not found: {def_path}",
             }
-        elif not hash_file.exists():
+        elif stored_hash is None:
             result["def_origin"] = {
                 "status": "fail",
-                "detail": "No stored .def-hash found",
+                "detail": "No stored .def-hash found for this image",
             }
         else:
             current_def_hash = _hash_file(def_path)
-            stored_hash = hash_file.read_text().strip()
             if current_def_hash == stored_hash:
                 result["def_origin"] = {
                     "status": "pass",
