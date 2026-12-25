@@ -39,6 +39,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `docker rebuild`, `restart` and `status` search only in `project_dir` when it is given. Until
   now a wrong or empty folder made them take the compose file of the current folder, so
   `restart` could stop another project.
+- `rollback()` goes to the next lower version number and `rollback_sandbox()` to the sandbox
+  built before. Until now the file date decided, so after a copy or a restore a roll-back could
+  go to a newer version.
 
 ## [0.6.0] - 2026-12-23
 

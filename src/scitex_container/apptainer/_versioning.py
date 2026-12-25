@@ -43,6 +43,14 @@ def _parse_version(path: Path) -> str | None:
     return m.group(1) if m else None
 
 
+def _version_key(version: str) -> tuple:
+    """Sort key: 1.9 < 1.10 < 2.0rc1 < 2.0 < 2.0-2."""
+    release, rest = re.match(r"(\d+(?:\.\d+)*)?(.*)", version).groups()
+    before = re.match(r"[-_.]?(dev|a|b|c|alpha|beta|pre|preview|rc)\d*\b", rest)
+    parts = [(int(n), "") if n else (-1, t) for n, t in re.findall(r"(\d+)|(\D+)", rest)]
+    return [int(n) for n in (release or "0").split(".")], not before, parts
+
+
 def _versioned_sifs(containers_dir: Path) -> list[Path]:
     """Return scitex-v*.sif paths sorted by modification time (newest first)."""
     sifs = [
@@ -182,7 +190,10 @@ def rollback(
     containers_dir: Path,
     use_sudo: bool = False,
 ) -> str:
-    """Switch to the version before the current one (by modification time).
+    """Switch to the next lower version than the current one.
+
+    The version number decides, not the file date: a copy or a restore gives
+    old images new dates.
 
     Parameters
     ----------
@@ -208,7 +219,7 @@ def rollback(
         raise RuntimeError("No active version found; cannot rollback")
 
     sifs = _versioned_sifs(containers_dir)
-    versions = [_parse_version(s) for s in sifs]
+    versions = sorted((_parse_version(s) for s in sifs), key=_version_key, reverse=True)
 
     try:
         idx = versions.index(active)

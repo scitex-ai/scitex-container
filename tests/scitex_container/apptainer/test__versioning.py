@@ -172,4 +172,44 @@ class TestDeploy:
         ]
 
 
+class TestRollback:
+    """The previous version is the next lower number, whatever the file dates."""
+
+    @pytest.fixture
+    def copied(self, tmp_path):
+        """1.9, 1.10 and 2.0, copied so that the oldest has the newest date."""
+        folder = tmp_path / "containers"
+        folder.mkdir()
+        _put(folder / "scitex-v1.9.sif", 10)
+        _put(folder / "scitex-v1.10.sif", 20)
+        _put(folder / "scitex-v2.0.sif", 30)
+        return folder
+
+    def test_goes_to_the_next_lower_version(self, copied):
+        # Arrange
+        (copied / "current.sif").symlink_to("scitex-v2.0.sif")
+        # Act
+        previous = ver.rollback(copied)
+        # Assert
+        assert previous == "1.10"
+
+    def test_never_goes_forward(self, copied):
+        # Arrange
+        (copied / "current.sif").symlink_to("scitex-v1.9.sif")
+        refused = pytest.raises(RuntimeError, match="No older version")
+        # Act
+        # Assert
+        with refused:
+            ver.rollback(copied)
+
+    def test_release_candidate_comes_before_its_release(self, copied):
+        # Arrange
+        _put(copied / "scitex-v2.0rc1.sif", 5)
+        (copied / "current.sif").symlink_to("scitex-v2.0.sif")
+        # Act
+        previous = ver.rollback(copied)
+        # Assert
+        assert previous == "2.0rc1"
+
+
 # EOF

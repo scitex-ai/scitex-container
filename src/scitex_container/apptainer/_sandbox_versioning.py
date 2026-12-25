@@ -162,7 +162,9 @@ def rollback_sandbox(
     containers_dir: Path,
     use_sudo: bool = False,
 ) -> str:
-    """Switch to the sandbox before the current one (by modification time).
+    """Switch to the sandbox that was built before the current one.
+
+    The time in the name decides, not the folder date, which changes with use.
 
     Parameters
     ----------
@@ -188,7 +190,7 @@ def rollback_sandbox(
         raise RuntimeError("No active sandbox found; cannot rollback")
 
     sandboxes = _versioned_sandboxes(containers_dir)
-    versions = [_parse_sandbox_version(s) for s in sandboxes]
+    versions = sorted((_parse_sandbox_version(s) for s in sandboxes), reverse=True)
 
     try:
         idx = versions.index(active)

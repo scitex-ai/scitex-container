@@ -140,4 +140,19 @@ class TestCleanupSandboxes:
             sv.cleanup_sandboxes(sandboxes, keep=-1)
 
 
+class TestRollbackSandbox:
+    """The previous sandbox is the one built before, whatever the folder dates."""
+
+    def test_goes_to_the_sandbox_built_before(self, sandboxes):
+        # Arrange
+        for age, day in enumerate((1, 2, 3)):
+            stamp = 1_700_000_000 - age
+            os.utime(sandboxes / f"sandbox-2026010{day}_000000", (stamp, stamp))
+        (sandboxes / "current-sandbox").symlink_to("sandbox-20260103_000000")
+        # Act
+        previous = sv.rollback_sandbox(sandboxes)
+        # Assert
+        assert previous == "20260102_000000"
+
+
 # EOF
