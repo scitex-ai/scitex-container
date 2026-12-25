@@ -51,7 +51,7 @@ def linked_paths(folder: str | Path) -> dict[Path, Path]:
     return found
 
 
-def link_to(path: Path, linked: dict[Path, Path]) -> Path | None:
+def link_to(path: str | Path, linked: dict[Path, Path]) -> Path | None:
     """The link that points to ``path`` (from ``linked_paths``), or None."""
     return linked.get(_place(Path(path)))
 

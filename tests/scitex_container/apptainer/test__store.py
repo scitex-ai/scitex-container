@@ -11,6 +11,7 @@ prune / marker logic is exercised against the real filesystem.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -475,6 +476,67 @@ class TestPublishBothSymlinks:
         # Assert
         with ctx:
             s.publish(tmp_path, "base", "2026-0812-100000")
+
+
+class TestPruneKeepsLinkedBuilds:
+    """Retention keeps every build that some link points to."""
+
+    @pytest.fixture
+    def five_builds(self, tmp_path):
+        root = tmp_path / "containers"
+        for day in range(1, 6):
+            _make_build(root, "base", f"2026-120{day}-000000")
+        return root
+
+    def test_target_of_the_inner_boot_link_is_kept(self, five_builds):
+        # Arrange
+        s = _store()
+        s.publish(five_builds, "base", "2026-1201-000000")
+        s.point_latest(five_builds, "base", "2026-1205-000000")
+        # Act
+        s.prune(five_builds, "base", retain=1)
+        # Assert
+        assert (five_builds / "base" / "base.sif").exists()
+
+    def test_target_of_an_unknown_link_is_kept(self, five_builds):
+        # Arrange
+        s = _store()
+        link = five_builds / "production.sif"
+        link.symlink_to("base/base-2026-1201-000000.sif")
+        # Act
+        s.prune(five_builds, "base", retain=1)
+        # Assert
+        assert link.exists()
+
+    def test_builds_without_a_link_still_go(self, five_builds):
+        # Arrange
+        s = _store()
+        s.publish(five_builds, "base", "2026-1201-000000")
+        # Act
+        pruned = s.prune(five_builds, "base", retain=1)
+        # Assert
+        assert pruned == ["2026-1204-000000", "2026-1203-000000", "2026-1202-000000"]
+
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root reads every folder")
+    def test_nothing_goes_when_the_links_are_unknown(self, five_builds):
+        # Arrange
+        s = _store()
+        closed = five_builds / "base" / "closed"
+        closed.mkdir(mode=0o000)
+        # Act
+        pruned = s.prune(five_builds, "base", retain=1)
+        closed.chmod(0o755)
+        # Assert
+        assert pruned == []
+
+    def test_negative_retain_is_refused(self, five_builds):
+        # Arrange
+        s = _store()
+        refused = pytest.raises(ValueError, match="retain")
+        # Act
+        # Assert
+        with refused:
+            s.prune(five_builds, "base", retain=-1)
 
 
 # EOF

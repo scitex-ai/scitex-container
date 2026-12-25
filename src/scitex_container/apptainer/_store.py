@@ -39,6 +39,8 @@ from pathlib import Path
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
+from ._links import link_to, linked_paths
+
 logger = slogging.getLogger(__name__)
 
 # <layer>-<YYYY-MMDD-HHMMSS>.sif — the timestamp shape mirrors the
@@ -314,7 +316,8 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
 
     Never removes:
     - the ``retain`` most-recent builds (by ``<ts>``),
-    - the active build (current ``latest`` symlink target),
+    - any build that a link points to: the top link, the inner boot link, or
+      another link beside, above or below the layer folder,
     - any build carrying a ``.keep`` marker.
 
     Parameters
@@ -331,9 +334,18 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
     list[str]
         The ``<ts>`` values that were pruned.
     """
+    if retain < 0:
+        raise ValueError(f"retain must be 0 or more, not {retain}")
     root = Path(root)
     builds = list_builds(root, layer)  # newest first
+    if not builds:
+        return []
     active_ts = _active_ts(root, layer)
+    try:
+        linked = linked_paths(root / layer)
+    except OSError as exc:
+        logger.warning("Kept every old %s build: links unknown (%s)", layer, exc)
+        return []
 
     pruned: list[str] = []
     kept = 0
@@ -345,6 +357,10 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
             continue
         if kept < retain:
             kept += 1
+            continue
+        link = link_to(b["sif"], linked)
+        if link is not None:
+            logger.warning("Kept %s-%s: %s points to it", layer, ts, link)
             continue
         _remove_build(root, layer, ts)
         pruned.append(ts)

@@ -26,6 +26,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Two builds of one image that start in the same second no longer share a file name. Until now
   the clean-up after a failed build could delete the image that the other build had just
   published.
+- Retention after a build keeps every build that a link points to, the inner boot link
+  `<layer>/<layer>.sif` included. Until now only the top link counted, and the boot link could
+  be left dangling. If the links cannot be read, nothing is removed and the log says so.
 
 ## [0.6.0] - 2026-12-23
 
