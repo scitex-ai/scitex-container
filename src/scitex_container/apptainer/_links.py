@@ -39,10 +39,13 @@ def linked_paths(folder: str | Path) -> dict[Path, Path]:
 
     Looks at the links in ``folder``, in the folder above it and in the folders
     directly inside it. If ``folder`` is reached over a link, the folder above
-    its real place counts too. A folder that cannot be listed raises
-    ``OSError``: without knowing the links nothing may be deleted.
+    its real place counts too. A folder that does not exist has no links. One that
+    cannot be listed raises ``OSError``: without knowing the links nothing may be
+    deleted.
     """
     folder = Path(folder)
+    if not folder.is_dir():
+        return {}
     real = folder.resolve()
     inside = [p for p in sorted(real.iterdir()) if p.is_dir() and not p.is_symlink()]
     found: dict[Path, Path] = {}

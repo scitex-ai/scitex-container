@@ -112,4 +112,13 @@ def test_links_of_a_folder_itself_do_not_count(image):
     assert found is None
 
 
+def test_missing_folder_has_no_links(tmp_path):
+    # Arrange
+    missing = tmp_path / "none"
+    # Act
+    found = linked_paths(missing)
+    # Assert
+    assert found == {}
+
+
 # EOF
