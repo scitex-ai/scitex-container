@@ -20,6 +20,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `pyproject.toml` (`patch = ["subprocess"]`). Until now `tests/conftest.py` put a
   temporary `sitecustomize` on `PYTHONPATH` and overwrote `COVERAGE_PROCESS_START`
   and `COVERAGE_FILE` of the caller. The `.pth` file was already gone since 0.4.2.
+- `sandbox purge-sifs` / `cleanup_sifs()` remove only versioned scitex images (`scitex-v*.sif`)
+  and their backups, and never one that a link points to. Until now they also deleted the active
+  image, base images and images of other projects, whatever `--keep` said, and `current.sif`.
 
 ## [0.6.0] - 2026-12-23
 

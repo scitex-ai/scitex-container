@@ -401,7 +401,7 @@ def sandbox_configure_ps1(sandbox_dir, ps1):
 @click.option(
     "--keep",
     "-k",
-    type=int,
+    type=click.IntRange(min=0),
     default=0,
     show_default=True,
     help="Number of versioned SIFs to keep.",
@@ -413,7 +413,9 @@ def sandbox_configure_ps1(sandbox_dir, ps1):
     "-y", "--yes", is_flag=True, help="Skip interactive confirmation prompts."
 )
 def sandbox_purge_sifs(containers_dir, keep, dry_run, yes):
-    """Remove SIF files and related artifacts (*.sif, *.sif.old, *.sif.backup.*).
+    """Remove versioned SIF images that no link points to, and their backups.
+
+    The active image, base images and files with other names are kept.
 
     \b
     Example:

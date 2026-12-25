@@ -18,9 +18,12 @@ from pathlib import Path
 import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
+from ._links import link_to, linked_paths
+
 logger = slogging.getLogger(__name__)
 
 _SANDBOX_RE = re.compile(r"^sandbox-(\d{8}_\d{6})$")
+_OWN_BACKUP_RE = re.compile(r"^scitex-(base-)?v.+\.sif\.(old|backup\..+)$")
 
 
 def _parse_sandbox_version(path: Path) -> str | None:
@@ -252,10 +255,12 @@ def cleanup_sifs(
     containers_dir: Path,
     keep: int = 0,
 ) -> list[Path]:
-    """Remove SIF files and related artifacts.
+    """Remove versioned SIF images that nothing uses, and their backups.
 
-    Removes ``*.sif``, ``*.sif.old``, ``*.sif.backup.*`` files and
-    the ``current.sif`` symlink.
+    Removes ``scitex-v*.sif`` beyond the ``keep`` newest, and the ``.sif.old``
+    and ``.sif.backup.*`` files of scitex images. Whatever a link points to
+    stays, the active image included, so ``current.sif`` stays valid. Base
+    images and files with other names are never touched; the log names them.
 
     Parameters
     ----------
@@ -268,38 +273,40 @@ def cleanup_sifs(
     -------
     list[Path]
         Paths of removed files.
+
+    Raises
+    ------
+    ValueError
+        If ``keep`` is negative.
     """
-    from ._versioning import _VERSION_RE, _versioned_sifs
+    from ._versioning import _versioned_sifs
 
+    if keep < 0:
+        raise ValueError(f"keep must be 0 or more, not {keep}")
     containers_dir = Path(containers_dir)
+    linked = linked_paths(containers_dir)
+
+    images = _versioned_sifs(containers_dir)
+    unwanted = [
+        f
+        for f in sorted(containers_dir.iterdir())
+        if _OWN_BACKUP_RE.match(f.name) and f.is_file()
+    ] + images[keep:]
+
     removed: list[Path] = []
-
-    for pattern in ("*.sif.old", "*.sif.backup.*"):
-        for f in containers_dir.glob(pattern):
-            if f.is_file():
-                logger.info("Removing SIF artifact: %s", f.name)
-                f.unlink()
-                removed.append(f)
-
-    sifs = _versioned_sifs(containers_dir)
-    for i, sif in enumerate(sifs):
-        if i < keep:
+    for f in unwanted:
+        link = link_to(f, linked)
+        if link is not None:
+            logger.warning("Kept %s: %s points to it", f.name, link)
             continue
-        logger.info("Removing SIF: %s", sif.name)
-        sif.unlink()
-        removed.append(sif)
+        logger.info("Removing %s", f.name)
+        f.unlink()
+        removed.append(f)
 
-    for f in containers_dir.glob("*.sif"):
-        if f.is_file() and not _VERSION_RE.match(f.name):
-            logger.info("Removing non-versioned SIF: %s", f.name)
-            f.unlink()
-            removed.append(f)
-
-    link = containers_dir / "current.sif"
-    if link.is_symlink():
-        logger.info("Removing current.sif symlink")
-        link.unlink()
-        removed.append(link)
+    for f in sorted(containers_dir.iterdir()):
+        foreign = ".sif" in f.name and f not in images and not f.is_symlink()
+        if foreign and f not in unwanted and f.is_file():
+            logger.warning("Kept %s: not a versioned scitex image", f.name)
 
     return removed
 
