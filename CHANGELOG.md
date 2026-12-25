@@ -55,6 +55,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   as up to date, and `status` always asked for a rebuild.
 - A sandbox whose rebuild failed is built again next time. Until now the hash of the build
   before it stayed, and the half-built folder was reported as up to date.
+- `sandbox create` with an output folder elsewhere sets `current-sandbox` to its full path.
+  Until now the link held only the folder name and led nowhere.
 
 ## [0.6.0] - 2026-12-23
 
