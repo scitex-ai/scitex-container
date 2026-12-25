@@ -401,6 +401,8 @@ def _build_sandbox(
         runtime=cmd,
         build_root=image_dir.parent,
     )
+    # The build works in place. Until it is complete the folder matches no recipe.
+    hash_file.unlink(missing_ok=True)
     with open(log_path, "wb") as log_fh:
         result = subprocess.run(
             build_args,

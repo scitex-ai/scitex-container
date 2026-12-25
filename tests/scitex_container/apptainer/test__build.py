@@ -576,4 +576,38 @@ class TestStatusAfterBuild:
         assert rows[0]["needs_rebuild"] is False
 
 
+# Fills the sandbox folder, then fails if the recipe says so.
+_FAKE_APPTAINER_SANDBOX = """#!/usr/bin/env bash
+folder="${@: -2:1}"; recipe="${@: -1}"
+mkdir -p "$folder"
+echo half > "$folder/content"
+[ -e "$(dirname "$0")/fail" ] && exit 1
+cat "$recipe" > "$folder/content"
+"""
+
+
+class TestHalfBuiltSandbox:
+    """A sandbox whose rebuild stopped halfway is not up to date."""
+
+    def test_next_build_builds_again(self, tmp_path, fake_apptainer):
+        # Arrange
+        b, out_dir, def_path = _prepare(
+            tmp_path, _FAKE_APPTAINER_SANDBOX, fake_apptainer
+        )
+        how = dict(
+            def_path=def_path, output_dir=out_dir, image_name="base", sandbox=True
+        )
+        b.build(**how)
+        broken = tmp_path / "fakebin" / "fail"
+        broken.touch()
+        try:
+            b.build(**how, force=True)
+        except RuntimeError:
+            broken.unlink()
+        # Act
+        sandbox = b.build(**how)
+        # Assert
+        assert (sandbox / "content").read_text() == def_path.read_text()
+
+
 # EOF

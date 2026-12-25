@@ -53,6 +53,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   build now records the hash of its recipe beside its image (`<name>-<ts>.def-hash`). Until now
   one hash per folder described the last build: after a roll-back `build` returned the old image
   as up to date, and `status` always asked for a rebuild.
+- A sandbox whose rebuild failed is built again next time. Until now the hash of the build
+  before it stayed, and the half-built folder was reported as up to date.
 
 ## [0.6.0] - 2026-12-23
 
