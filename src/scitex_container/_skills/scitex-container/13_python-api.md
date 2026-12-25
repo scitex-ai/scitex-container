@@ -93,7 +93,7 @@ apptainer.verify(
 ```
 
 Verify SIF integrity: SHA256, `.def` origin hash, pip/dpkg lock consistency.
-Returns `{"sif": {...}, "def_origin": {...}, "pip_lock": {...}, "dpkg_lock": {...}, "overall": "pass|fail"}`.
+Returns `{"sif": {...}, "def_origin": {...}, "pip_lock": {...}, "dpkg_lock": {...}, "overall": "pass|fail|not-checked"}`.
 
 ### status
 

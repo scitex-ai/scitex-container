@@ -164,6 +164,19 @@ def capture_lock(
         none lists a single package. No lock file is written then: an empty
         lock would compare as identical to another empty one.
     """
+    lock = read_image(sif_path)
+    write_lock(lock, lock_path)
+    logger.info(
+        "Captured lock: %d pip, %d dpkg, %d node packages",
+        len(lock.pip),
+        len(lock.dpkg),
+        len(_parse_node_versions(lock.node)),
+    )
+    return lock
+
+
+def read_image(sif_path: str | Path) -> Lock:
+    """The versions installed in an image. Raises like ``capture_lock``."""
     sif_path = Path(sif_path)
     if not sif_path.exists():
         raise FileNotFoundError(f"SIF not found: {sif_path}")
@@ -194,14 +207,6 @@ def capture_lock(
 
     if not lock.version_set():
         raise RuntimeError(f"pip, dpkg and npm list no package in {sif_path}")
-
-    write_lock(lock, lock_path)
-    logger.info(
-        "Captured lock: %d pip, %d dpkg, %d node packages",
-        len(lock.pip),
-        len(lock.dpkg),
-        len(_parse_node_versions(lock.node)),
-    )
     return lock
 
 

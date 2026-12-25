@@ -46,6 +46,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `npm` in it fails, or when nothing is listed at all. Until now each of these gave an empty
   lock, and two empty locks counted as a verified, identical rebuild. `npm list` output is also
   kept when npm only complains about peer packages.
+- `verify` says `not-checked` (exit code 1) when there was nothing to compare the image with.
+  Until now it said `pass`. It also reads the lock that the build itself writes
+  (`<name>-<ts>.lock`); it only knew the file names of `freeze`.
 
 ## [0.6.0] - 2026-12-23
 
