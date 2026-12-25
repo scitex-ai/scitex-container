@@ -36,6 +36,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   puts it in place. Until now it wrote over the file in use, so a full disk left a cut-off image
   and running containers saw their image change. A failed copy now ends in a plain error
   message.
+- `docker rebuild`, `restart` and `status` search only in `project_dir` when it is given. Until
+  now a wrong or empty folder made them take the compose file of the current folder, so
+  `restart` could stop another project.
 
 ## [0.6.0] - 2026-12-23
 

@@ -19,9 +19,9 @@ from scitex_container._compat import supports_return_as
 def _find_compose_file(env: str, project_dir: Path | None) -> Path:
     """Locate a docker-compose file for the given environment.
 
-    Search order:
-    1. ``project_dir`` if provided.
-    2. Walk upward from cwd until a compose file is found.
+    With ``project_dir``, only that folder is searched: the project of the
+    current folder must never stand in for the one that was named. Without it,
+    the search walks upward from cwd until a compose file is found.
 
     File names tried (in order):
     - ``docker-compose.{env}.yml``
@@ -33,7 +33,7 @@ def _find_compose_file(env: str, project_dir: Path | None) -> Path:
     env : str
         Environment name (e.g. ``"dev"``, ``"prod"``).
     project_dir : Path or None
-        Explicit project directory to search first.
+        The only directory to search, if given.
 
     Returns
     -------
@@ -54,15 +54,9 @@ def _find_compose_file(env: str, project_dir: Path | None) -> Path:
     search_dirs: list[Path] = []
     if project_dir is not None:
         search_dirs.append(Path(project_dir).resolve())
-
-    # Walk upward from cwd
-    current = Path.cwd().resolve()
-    while True:
-        search_dirs.append(current)
-        parent = current.parent
-        if parent == current:
-            break
-        current = parent
+    else:
+        cwd = Path.cwd().resolve()
+        search_dirs += [cwd, *cwd.parents]
 
     for directory in search_dirs:
         for candidate in candidates:
