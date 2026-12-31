@@ -75,13 +75,13 @@ An instance with `network="none"` has no port that anybody could connect to. Let
 the server listen on a Unix socket in a bound folder and pass a port on to it:
 
 ```bash
-mkdir -m 700 /scratch/me/job-1        # bound into the instance, e.g. as /door
+mkdir -m 700 /tmp/job-1        # bound into the instance, e.g. as /door
 # inside: the server listens on /door/server.sock
-scitex-container forward-port job-1 /scratch/me/job-1/server.sock --port 8000
+scitex-container forward-port job-1 /tmp/job-1/server.sock --port 8000
 # FORWARDING 127.0.0.1:8000
 ```
 
-In Python: `forward_port("job-1", "/scratch/me/job-1/server.sock", port=8000)`.
+In Python: `forward_port("job-1", "/tmp/job-1/server.sock", port=8000)`.
 It blocks until the instance ends, then removes the socket file.
 
 - The target is that one socket. Nothing in a connection can choose another.

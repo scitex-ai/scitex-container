@@ -33,7 +33,7 @@ Install from Source
 
 .. code-block:: bash
 
-   git clone https://github.com/ywatanabe1989/scitex-container.git
+   git clone https://github.com/scitex-ai/scitex-container.git
    cd scitex-container
    pip install -e ".[all]"
 

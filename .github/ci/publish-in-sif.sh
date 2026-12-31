@@ -17,7 +17,7 @@
 #   3. twine upload dist/* with TWINE_USERNAME=__token__ and that minted token.
 #
 # This requires a Trusted Publisher to be configured on PyPI for
-# (project=scitex-container, owner=ywatanabe1989, repo=scitex-container,
+# (project=scitex-container, owner=scitex-ai, repo=scitex-container,
 #  workflow=pypi-publish-and-github-release-on-tag.yml). It already is — the
 # previous releases published via the Docker action under the same trusted
 # publisher; only the *client* changes here, not PyPI's trust config.

@@ -28,6 +28,7 @@ from scitex_container.apptainer import (
 # Output of these builders on develop at 0128c8b, before `network` existed, plus the
 # flags that `gpu=False` has added to every command since.
 _GOLDEN = Path(__file__).parent / "data" / "host_network"
+_PROJECT_ROOT = Path("/home/alice") / "proj"
 _NONE_FLAGS = ["--net", "--network", "none", "--dns", "127.0.0.1"]
 _ARGS = dict(
     container_path="/opt/img/scitex.sif",
@@ -42,6 +43,10 @@ _ARGS = dict(
 )
 
 
+def _golden(name: str) -> str:
+    return (_GOLDEN / name).read_text().replace("@PROJECT_ROOT@", str(_PROJECT_ROOT))
+
+
 def _script(**kwargs) -> str:
     return build_instance_start_script(
         **{**_ARGS, "instance_name": "scitex-alice-demo", **kwargs}
@@ -51,7 +56,7 @@ def _script(**kwargs) -> str:
 @pytest.mark.parametrize("extra", [{}, {"network": "host"}])
 def test_default_exec_args_are_unchanged(extra):
     # Arrange
-    expected = json.loads((_GOLDEN / "exec_args.json").read_text())
+    expected = json.loads(_golden("exec_args.json"))
     # Act
     result = build_exec_args(**_ARGS, **extra)
     # Assert
@@ -61,7 +66,7 @@ def test_default_exec_args_are_unchanged(extra):
 @pytest.mark.parametrize("extra", [{}, {"network": "host"}])
 def test_default_start_script_is_byte_identical(extra):
     # Arrange
-    expected = (_GOLDEN / "start_script.expected").read_bytes()
+    expected = _golden("start_script.expected").encode()
     # Act
     result = _script(**extra).encode()
     # Assert
@@ -71,7 +76,7 @@ def test_default_start_script_is_byte_identical(extra):
 @pytest.mark.parametrize("extra", [{}, {"network": "host"}])
 def test_default_srun_command_is_unchanged(extra):
     # Arrange
-    expected = json.loads((_GOLDEN / "srun_command.json").read_text())
+    expected = json.loads(_golden("srun_command.json"))
     # Act
     result = build_srun_command(**_ARGS, **extra)
     # Assert

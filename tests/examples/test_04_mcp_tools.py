@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: /home/ywatanabe/proj/scitex-container/tests/examples/test_04_mcp_tools.py
+# File: tests/examples/test_04_mcp_tools.py
 
 """Smoke test for examples/04_mcp_tools.sh.
 

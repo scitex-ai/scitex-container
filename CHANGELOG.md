@@ -7,7 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-25
+## [0.7.0] - 2026-12-31
 
 ### Added
 
@@ -34,10 +34,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `cleanup()` and `cleanup_sandboxes()` keep whatever a link points to, and `keep` below 0 is
   refused. Until now an active version behind a second link was not recognised and was deleted,
   and `--keep -1` deleted everything else.
-- `deploy()` copies an image under a temporary name, compares it with the source and only then
-  puts it in place. Until now it wrote over the file in use, so a full disk left a cut-off image
-  and running containers saw their image change. A failed copy now ends in a plain error
-  message.
+- `deploy()` checks each image copy before replacing it and requires a root-owned
+  deployment directory writable only by its owner. An interrupted copy leaves
+  the previous image available.
+- Source and wheel distributions omit generated Sphinx output. The online documentation
+  remains available.
 - `docker rebuild`, `restart` and `status` search only in `project_dir` when it is given. Until
   now a wrong or empty folder made them take the compose file of the current folder, so
   `restart` could stop another project.

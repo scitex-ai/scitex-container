@@ -41,11 +41,11 @@ export PATH="$HOME/.env-3.11/bin:$PATH"
     exit 1
 }
 
-# apptainer scratch on the shared FS — keeps HOME clean.
-export APPTAINER_TMPDIR="/data/gpfs/projects/punim0264/ywatanabe/ci/apptainer-tmp"
+export APPTAINER_TMPDIR="${APPTAINER_TMPDIR:-${TMPDIR:-/tmp}/apptainer}"
 mkdir -p "$APPTAINER_TMPDIR"
 
-# --bind punim0264: $HOME/.scitex is a symlink into punim0264; bind it so the
-# symlink resolves inside the container. --pwd "$PWD" keeps the checkout as cwd.
-exec "$APPTAINER" exec --pwd "$PWD" --bind /data/gpfs/projects/punim0264 \
-    "$SIF" bash ".github/ci/$INNER" "$@"
+bind_args=()
+if [[ -n ${SCITEX_CI_BIND:-} ]]; then
+    bind_args+=(--bind "$SCITEX_CI_BIND")
+fi
+exec "$APPTAINER" exec --pwd "$PWD" "${bind_args[@]}" "$SIF" bash ".github/ci/$INNER" "$@"

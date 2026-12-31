@@ -45,7 +45,7 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "scitex-python", "host_path": "/home/user/proj/scitex-python"}
+            {"name": "scitex-python", "host_path": "/workspace/user/scitex-python"}
         ]
         # Act
         result = cb.build_dev_pythonpath(dev_repos)
@@ -56,8 +56,8 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "repo-a", "host_path": "/home/user/proj/repo-a"},
-            {"name": "repo-b", "host_path": "/home/user/proj/repo-b"},
+            {"name": "repo-a", "host_path": "/workspace/user/repo-a"},
+            {"name": "repo-b", "host_path": "/workspace/user/repo-b"},
         ]
         result = cb.build_dev_pythonpath(dev_repos)
         # Act
@@ -70,8 +70,8 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "repo-a", "host_path": "/home/user/proj/repo-a"},
-            {"name": "repo-b", "host_path": "/home/user/proj/repo-b"},
+            {"name": "repo-a", "host_path": "/workspace/user/repo-a"},
+            {"name": "repo-b", "host_path": "/workspace/user/repo-b"},
         ]
         result = cb.build_dev_pythonpath(dev_repos)
         # Act
@@ -84,8 +84,8 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "repo-a", "host_path": "/home/user/proj/repo-a"},
-            {"name": "repo-b", "host_path": "/home/user/proj/repo-b"},
+            {"name": "repo-a", "host_path": "/workspace/user/repo-a"},
+            {"name": "repo-b", "host_path": "/workspace/user/repo-b"},
         ]
         result = cb.build_dev_pythonpath(dev_repos)
         # Act
@@ -453,7 +453,7 @@ class TestBuildExecArgs:
 
     def test_dev_repos_add_bind_mounts(self):
         # Arrange
-        dev_repos = [{"name": "mylib", "host_path": "/home/alice/proj/mylib"}]
+        dev_repos = [{"name": "mylib", "host_path": "/workspace/alice/mylib"}]
         result = self._call(dev_repos=dev_repos)
         bind_specs = self._extract_bind_specs(result)
         # Act
@@ -463,7 +463,7 @@ class TestBuildExecArgs:
 
     def test_dev_repos_add_pythonpath_env_pythonpath_in_env_pairs(self):
         # Arrange
-        dev_repos = [{"name": "mylib", "host_path": "/home/alice/proj/mylib"}]
+        dev_repos = [{"name": "mylib", "host_path": "/workspace/alice/mylib"}]
         result = self._call(dev_repos=dev_repos)
         # Act
         env_pairs = self._extract_env_pairs(result)
@@ -473,7 +473,7 @@ class TestBuildExecArgs:
 
     def test_dev_repos_add_pythonpath_env_mylib_in_env_pairs_pythonpath(self):
         # Arrange
-        dev_repos = [{"name": "mylib", "host_path": "/home/alice/proj/mylib"}]
+        dev_repos = [{"name": "mylib", "host_path": "/workspace/alice/mylib"}]
         result = self._call(dev_repos=dev_repos)
         # Act
         env_pairs = self._extract_env_pairs(result)
@@ -533,6 +533,7 @@ class TestBuildExecArgs:
         """Defaults (overlay_path=None, fakeroot=False) must reproduce the
         exact pre-change argv — the load-bearing safety invariant."""
         # Arrange
+        project = Path("/home/alice") / "proj" / "myproject"
         expected = [
             "apptainer",
             "exec",
@@ -564,9 +565,9 @@ class TestBuildExecArgs:
             "--home",
             "/home/alice:/home/alice",
             "--bind",
-            "/data/proj/myproject:/home/alice/proj/myproject:rw",
+            f"/data/proj/myproject:{project}:rw",
             "--pwd",
-            "/home/alice/proj/myproject",
+            str(project),
             "/opt/scitex/scitex.sif",
         ]
         # Act

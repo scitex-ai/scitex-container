@@ -9,14 +9,15 @@ Supports both SIF images (scitex-v*.sif) and sandbox directories
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
 
-
 import scitex_logging as slogging
+
 from scitex_container._compat import supports_return_as
 
 from ._links import link_steps, link_to, linked_paths
@@ -239,25 +240,85 @@ def rollback(
     return previous
 
 
-def _deploy_file(source: Path, target_dir: Path) -> None:
-    """Copy ``source`` into ``target_dir`` with sudo, all or nothing.
+_DEPLOY_COPY = """
+set -euo pipefail
+umask 022
 
-    The copy is made under a temporary name, compared with the source and then
-    renamed, so an image that is in use there is never written to.
-    """
+# Walk from a trusted directory. Each next name is checked while its parent
+# is still the working directory, so later operations use that directory.
+cd /
+if (( EUID == 0 )); then
+    read -r owner mode <<< "$(stat -c '%u %a' .)"
+    [[ $owner == 0 ]] && (( (8#$mode & 022) == 0 )) || exit 1
+fi
+remaining=${1#/}
+while [[ -n $remaining ]]; do
+    part=${remaining%%/*}
+    remaining=${remaining#"$part"}
+    remaining=${remaining#/}
+    [[ -n $part && $part != . ]] || continue
+    [[ $part != .. ]] || exit 1
+    if [[ ! -e ./$part && ! -L ./$part ]]; then
+        mkdir -- "./$part" || [[ -d ./$part ]]
+    fi
+    [[ -d ./$part && ! -L ./$part ]] || exit 1
+    read -r owner mode <<< "$(stat -c '%u %a' -- "./$part")"
+    [[ $owner == 0 || $owner == "$EUID" ]] || exit 1
+    if [[ -z $remaining ]]; then
+        [[ $owner == "$EUID" ]] && (( (8#$mode & 022) == 0 )) || exit 1
+    else
+        # A sticky system directory permits only the entry owner or the
+        # directory owner to replace an entry, including /tmp.
+        (( (8#$mode & 022) == 0 || (8#$mode & 01000) != 0 )) || exit 1
+    fi
+    cd -- "./$part"
+done
+
+stage=$(mktemp -d -- .scitex-deploy.XXXXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+cat > "$stage/image"
+read -r digest _ < <(sha256sum -- "$stage/image")
+[[ $digest == "$3" ]]
+chmod -- "$4" "$stage/image"
+mv -Tf -- "$stage/image" "./$2"
+if [[ $5 == yes ]]; then
+    ln -s -- "$2" "$stage/current.sif"
+    mv -Tf -- "$stage/current.sif" ./current.sif
+fi
+"""
+
+
+def _deploy_file(
+    source: Path, target_dir: Path, *, activate: bool = False, use_sudo: bool = True
+) -> None:
+    """Copy one image, then replace its destination after checking the copy."""
     logger.info("Deploying %s to %s", source.name, target_dir)
-    target = target_dir / source.name
-    partial = target_dir / f".{source.name}.partial-{os.getpid()}"
     try:
-        subprocess.run(["sudo", "cp", str(source), str(partial)], check=True)
-        subprocess.run(["sudo", "cmp", str(source), str(partial)], check=True)
-        subprocess.run(["sudo", "mv", "-Tf", str(partial), str(target)], check=True)
-    except subprocess.CalledProcessError as exc:
-        subprocess.run(["sudo", "rm", "-f", str(partial)], check=False)
-        raise RuntimeError(
-            f"Could not copy {source.name} to {target_dir}; "
-            f"what was there is unchanged: {exc}"
-        ) from exc
+        with source.open("rb", buffering=0) as image:
+            digest = hashlib.sha256()
+            while chunk := image.read(1024 * 1024):
+                digest.update(chunk)
+            image.seek(0)
+            mode = os.fstat(image.fileno()).st_mode & 0o755
+            prefix = ["sudo"] if use_sudo else []
+            subprocess.run(
+                [
+                    *prefix,
+                    "/bin/bash",
+                    "-c",
+                    _DEPLOY_COPY,
+                    "scitex-container deploy",
+                    os.path.abspath(target_dir),
+                    source.name,
+                    digest.hexdigest(),
+                    f"{mode:o}",
+                    "yes" if activate else "no",
+                ],
+                stdin=image,
+                check=True,
+            )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError(f"Could not deploy {source.name} to {target_dir}") from exc
 
 
 @supports_return_as
@@ -271,6 +332,7 @@ def deploy(
     ``scitex-base-v*.sif`` to *target_dir*, then recreates the
     ``current.sif`` symlink there. Uses sudo for the copy. An image that is
     already there stays in place until the new copy is complete and checked.
+    The target must be owned by root and writable only by its owner.
 
     Parameters
     ----------
@@ -303,17 +365,10 @@ def deploy(
         reverse=True,
     )
 
-    try:
-        subprocess.run(["sudo", "mkdir", "-p", str(target_dir)], check=True)
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"Could not create {target_dir}: {exc}") from exc
-
-    _deploy_file(active_sif, target_dir)
-
     if base_sifs:
         _deploy_file(base_sifs[0], target_dir)
 
-    switch_version(active, target_dir, use_sudo=True)
+    _deploy_file(active_sif, target_dir, activate=True)
     logger.info("Deploy complete: version %s", active)
 
 

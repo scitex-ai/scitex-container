@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Timestamp: "2026-03-14"
 # File: examples/02_cli_help.sh
-# Author: ywatanabe
 #
 # Show the full recursive CLI help for scitex-container, covering all
 # subcommands and subgroups in one pass.
