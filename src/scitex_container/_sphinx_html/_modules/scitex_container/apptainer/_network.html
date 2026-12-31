@@ -1,0 +1,431 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_container.apptainer._network &mdash; scitex-container 0.7.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+
+
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+</head>
+
+<body class="wy-body-for-nav">
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+
+
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-container
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_container.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-container</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">scitex_container.apptainer._network</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+
+  <h1>Source code for scitex_container.apptainer._network</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># File: src/scitex_container/apptainer/_network.py</span>
+<span class="sd">"""Network policy for Apptainer sessions: ``"host"`` (default) or ``"none"``.</span>
+
+<span class="sd">``"none"`` gives the container its own network namespace with only the</span>
+<span class="sd">loopback interface. The instance start script confirms that from inside the</span>
+<span class="sd">started instance and fails closed: if the check does not pass, or cannot run,</span>
+<span class="sd">the instance is stopped and ``INSTANCE_READY`` is never printed.</span>
+
+<span class="sd">What ``"none"`` does not do: files reachable through binds stay readable,</span>
+<span class="sd">processes outside the instance are not affected, and Unix sockets in bound</span>
+<span class="sd">folders still connect to whatever listens on them outside.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_config._ecosystem</span><span class="w"> </span><span class="kn">import</span> <span class="n">local_state</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">detect_container_cmd</span>
+
+<span class="c1">#: Network policies this version supports. Callers can test</span>
+<span class="c1">#: ``"none" in NETWORK_POLICIES`` and refuse when it is missing.</span>
+<span class="n">NETWORK_POLICIES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">"none"</span><span class="p">)</span>
+
+<span class="c1"># --dns is part of the policy, not a convenience. On a host that runs</span>
+<span class="c1"># systemd-resolved, Apptainer mounts the host's /run/systemd/resolve into the</span>
+<span class="c1"># container, even with --containall. The Unix socket in it resolves any name</span>
+<span class="c1"># from an instance that has no network, because a socket reached through the</span>
+<span class="c1"># filesystem ignores the network namespace. With --dns, Apptainer writes its</span>
+<span class="c1"># own resolv.conf and does not mount that directory. 127.0.0.1 is the</span>
+<span class="c1"># container's own loopback, where nothing answers.</span>
+<span class="n">_NONE_FLAGS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"--net"</span><span class="p">,</span> <span class="s2">"--network"</span><span class="p">,</span> <span class="s2">"none"</span><span class="p">,</span> <span class="s2">"--dns"</span><span class="p">,</span> <span class="s2">"127.0.0.1"</span><span class="p">)</span>
+
+<span class="c1"># What the start check confirms, as recorded in the status.</span>
+<span class="n">_CHECKS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"/proc/net/dev lists only lo"</span><span class="p">,</span>
+    <span class="s2">"the network namespace differs from the host's, seen from inside and outside"</span><span class="p">,</span>
+    <span class="s2">"no host name-resolver socket is present"</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">_SCOPE</span> <span class="o">=</span> <span class="s2">"checked once at instance start; says nothing about later"</span>
+
+<span class="c1"># Runs inside the instance; $1 is the host's network namespace. The image must</span>
+<span class="c1"># supply a POSIX shell and readlink, nothing else; without readlink the check</span>
+<span class="c1"># fails. Do NOT look at /sys/class/net here: /sys is mounted from the host, so</span>
+<span class="c1"># it lists the host's interfaces even inside a network=none instance.</span>
+<span class="n">_INSIDE_CHECK</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"""</span>
+<span class="s2">fail() { echo "SCITEX_NET_FAIL $1"; exit 1; }</span>
+<span class="s2">lo=no; other=</span>
+<span class="s2">while read -r line; do</span>
+<span class="s2">    case $line in</span>
+<span class="s2">        lo:*) lo=yes ;;</span>
+<span class="s2">        *:*) other=${other:-${line</span><span class="si">%%</span><span class="s2">:*}} ;;</span>
+<span class="s2">    esac</span>
+<span class="s2">done &lt; /proc/net/dev</span>
+<span class="s2">[ -z "$other" ] || fail "the instance has a network interface besides lo: $other"</span>
+<span class="s2">[ "$lo" = yes ] || fail "the interface list in /proc/net/dev could not be read"</span>
+<span class="s2">for sock in /run/systemd/resolve/io.systemd.Resolve /run/nscd/socket \</span>
+<span class="s2">    /var/run/nscd/socket /run/dbus/system_bus_socket /run/avahi-daemon/socket; do</span>
+<span class="s2">    [ ! -S "$sock" ] || fail "names can be resolved through the host socket $sock"</span>
+<span class="s2">done</span>
+<span class="s2">command -v readlink &gt;/dev/null 2&gt;&amp;1 || fail "the image has no readlink, which the check needs"</span>
+<span class="s2">ns=$(readlink /proc/self/ns/net) || ns=</span>
+<span class="s2">[ -n "$ns" ] || fail "the network namespace of the instance could not be read"</span>
+<span class="s2">[ "$ns" != "$1" ] || fail "the instance shares the network of the host"</span>
+<span class="s2">echo "SCITEX_NET_OK $ns"</span>
+<span class="s2">"""</span>
+
+<span class="c1"># Runs on the host. @NAME@ etc. are filled in by build_none_start_script.</span>
+<span class="n">_START_SCRIPT</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"""#!/bin/bash</span>
+<span class="s2"># Auto-generated by scitex-container for shared allocation</span>
+<span class="s2"># Instance: @TITLE@</span>
+<span class="s2"># Network: none, confirmed from inside the instance before INSTANCE_READY</span>
+<span class="s2">set -u</span>
+
+<span class="s2">name=@NAME@</span>
+<span class="s2">inside_check=@INSIDE_CHECK@</span>
+<span class="s2">record_dir="${SCITEX_DIR:-$</span><span class="si">{HOME:-}</span><span class="s2">/.scitex}/container/runtime/instance-network/$(uname -n)"</span>
+<span class="s2">pid=""</span>
+<span class="s2">netns=""</span>
+
+<span class="s2"># Keep text to one line of characters that are safe inside a JSON string.</span>
+<span class="s2">plain() { printf '</span><span class="si">%s</span><span class="s2">' "${1//[^[:alnum:] .,:;=_\/()\[\]\'-]/}"; }</span>
+
+<span class="s2">write_record() { # verified reason</span>
+<span class="s2">    local file="$record_dir/$name.json"</span>
+<span class="s2">    if ! { mkdir -p "$record_dir" &amp;&amp; printf '{"requested": "none", "verified": </span><span class="si">%s</span><span class="s2">, "checked_at": "</span><span class="si">%s</span><span class="s2">", "pid": "</span><span class="si">%s</span><span class="s2">", "netns": "</span><span class="si">%s</span><span class="s2">", "reason": "</span><span class="si">%s</span><span class="s2">"}\n' \</span>
+<span class="s2">        "$1" "$(date -u +%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%SZ)" "$(plain "$pid")" "$(plain "$netns")" \</span>
+<span class="s2">        "$(plain "$2")" &gt;"$file.$$" &amp;&amp; mv -f "$file.$$" "$file"; }; then</span>
+<span class="s2">        echo "warning: could not write $file; the network status will read unknown" &gt;&amp;2</span>
+<span class="s2">    fi</span>
+<span class="s2">}</span>
+
+<span class="s2">is_listed() { apptainer instance list --json "$name" 2&gt;/dev/null | grep -q '"pid"'; }</span>
+
+<span class="s2"># Print one plain line, stop the instance this script started, exit non-zero.</span>
+<span class="s2">refuse() {</span>
+<span class="s2">    trap '' TERM INT HUP</span>
+<span class="s2">    local reason</span>
+<span class="s2">    reason=$(plain "$1")</span>
+<span class="s2">    echo "INSTANCE_FAILED: network=none was not confirmed: $reason"</span>
+<span class="s2">    apptainer instance stop "$name" &gt;/dev/null 2&gt;&amp;1 ||</span>
+<span class="s2">        apptainer instance stop --force "$name" &gt;/dev/null 2&gt;&amp;1</span>
+<span class="s2">    if is_listed; then</span>
+<span class="s2">        echo "error: instance $name could not be stopped" &gt;&amp;2</span>
+<span class="s2">        reason="$reason; the instance could not be stopped"</span>
+<span class="s2">    fi</span>
+<span class="s2">    write_record false "$reason"</span>
+<span class="s2">    exit 1</span>
+<span class="s2">}</span>
+
+<span class="s2">host_ns=$(readlink /proc/self/ns/net) || host_ns=""</span>
+<span class="s2">if [ -z "$host_ns" ]; then</span>
+<span class="s2">    echo "INSTANCE_FAILED: network=none cannot be confirmed: the network namespace of the host could not be read"</span>
+<span class="s2">    exit 1</span>
+<span class="s2">fi</span>
+
+<span class="s2">if ! apptainer instance start @FLAGS@ @IMAGE@ "$name"; then</span>
+<span class="s2">    # Not stopped here: an instance with this name may belong to someone else.</span>
+<span class="s2">    echo "INSTANCE_FAILED: apptainer could not start the instance with network=none"</span>
+<span class="s2">    is_listed || write_record false "apptainer could not start the instance"</span>
+<span class="s2">    exit 1</span>
+<span class="s2">fi</span>
+<span class="s2">trap 'refuse "the script was interrupted before the check finished"' TERM INT HUP</span>
+
+<span class="s2">pid=$(apptainer instance list --json "$name" 2&gt;/dev/null |</span>
+<span class="s2">    sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' | head -n 1)</span>
+<span class="s2">[ -n "$pid" ] || refuse "the started instance could not be found"</span>
+
+<span class="s2"># exec into the instance joins its network namespace, as any later exec does.</span>
+<span class="s2">answer=$(timeout -k 5 60 apptainer exec --pwd / "instance://$name" \</span>
+<span class="s2">    /bin/sh -c "$inside_check" sh "$host_ns")</span>
+<span class="s2">code=$?</span>
+<span class="s2">why=$(printf '</span><span class="si">%s</span><span class="s2">\n' "$answer" | sed -n 's/^SCITEX_NET_FAIL //p' | head -n 1)</span>
+<span class="s2">netns=$(printf '</span><span class="si">%s</span><span class="s2">\n' "$answer" | sed -n 's/^SCITEX_NET_OK //p' | head -n 1)</span>
+<span class="s2">[ -z "$why" ] || refuse "$why"</span>
+<span class="s2">if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then</span>
+<span class="s2">    refuse "the check did not finish within 60 seconds; the machine may be overloaded"</span>
+<span class="s2">fi</span>
+<span class="s2">if [ "$code" -ne 0 ] || [ -z "$netns" ]; then</span>
+<span class="s2">    refuse "the check could not run inside the instance (exit code $code)"</span>
+<span class="s2">fi</span>
+<span class="s2"># The answer above comes from the image's own shell, which can say anything. So</span>
+<span class="s2"># the host must see for itself that the namespace is not its own.</span>
+<span class="s2">seen=$(readlink "/proc/$pid/ns/net" 2&gt;/dev/null) || seen=""</span>
+<span class="s2">[ -n "$seen" ] || refuse "the host could not confirm the network namespace of the instance"</span>
+<span class="s2">[ "$seen" != "$host_ns" ] || refuse "the instance shares the network of the host"</span>
+<span class="s2">[ "$seen" = "$netns" ] || refuse "the instance and the host disagree about its network namespace"</span>
+
+<span class="s2">write_record true ""</span>
+<span class="s2">trap - TERM INT HUP</span>
+<span class="s2">echo "INSTANCE_READY"</span>
+
+<span class="s2"># Keep allocation alive while instance is running</span>
+<span class="s2">while is_listed; do</span>
+<span class="s2">    sleep 10</span>
+<span class="s2">done</span>
+<span class="s2">echo "INSTANCE_STOPPED"</span>
+<span class="s2">"""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_network_policy</span><span class="p">(</span><span class="n">network</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise ``ValueError`` unless ``network`` is a supported policy."""</span>
+    <span class="k">if</span> <span class="n">network</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">NETWORK_POLICIES</span><span class="p">:</span>
+        <span class="n">allowed</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">NETWORK_POLICIES</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown network policy </span><span class="si">{</span><span class="n">network</span><span class="si">!r}</span><span class="s2">; allowed: </span><span class="si">{</span><span class="n">allowed</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">network_flags</span><span class="p">(</span><span class="n">network</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the Apptainer flags for ``network`` (none for ``"host"``)."""</span>
+    <span class="n">check_network_policy</span><span class="p">(</span><span class="n">network</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">_NONE_FLAGS</span><span class="p">)</span> <span class="k">if</span> <span class="n">network</span> <span class="o">==</span> <span class="s2">"none"</span> <span class="k">else</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_none_start_script</span><span class="p">(</span>
+    <span class="n">flags</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">container_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Build the start script for a ``network="none"`` instance."""</span>
+    <span class="c1"># The name is also a file name and a pattern for `apptainer instance list`.</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9_][A-Za-z0-9._-]*"</span><span class="p">,</span> <span class="n">instance_name</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"invalid instance name </span><span class="si">{</span><span class="n">instance_name</span><span class="si">!r}</span><span class="s2">: use letters, digits, '.', '_', '-'"</span>
+        <span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"@TITLE@"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">title</span><span class="o">.</span><span class="n">split</span><span class="p">()),</span>
+        <span class="s2">"@NAME@"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">instance_name</span><span class="p">),</span>
+        <span class="s2">"@INSIDE_CHECK@"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">_INSIDE_CHECK</span><span class="p">),</span>
+        <span class="s2">"@FLAGS@"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">),</span>
+        <span class="s2">"@IMAGE@"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">container_path</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="c1"># One pass, so a value that contains a placeholder is left alone.</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">values</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">()],</span> <span class="n">_START_SCRIPT</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_list_instances</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return this user's running instances on this host."""</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">detect_container_cmd</span><span class="p">(),</span> <span class="s2">"instance"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
+        <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not list instances: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"instances"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_record</span><span class="p">(</span><span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the record the start script wrote on this host, if readable."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">local_state</span><span class="o">.</span><span class="n">user_path</span><span class="p">(</span>
+        <span class="s2">"container"</span><span class="p">,</span>
+        <span class="s2">"runtime"</span><span class="p">,</span>
+        <span class="s2">"instance-network"</span><span class="p">,</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">uname</span><span class="p">()</span><span class="o">.</span><span class="n">nodename</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">instance_name</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">record</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_same_instance</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether ``record`` was written for the instance now running as ``pid``."""</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">readlink</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"/proc"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">),</span> <span class="s2">"ns"</span><span class="p">,</span> <span class="s2">"net"</span><span class="p">))</span> <span class="o">==</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"netns"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_describe</span><span class="p">(</span><span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"instance"</span><span class="p">:</span> <span class="n">instance_name</span><span class="p">,</span>
+        <span class="s2">"running"</span><span class="p">:</span> <span class="n">pid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"requested"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+        <span class="s2">"verified"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"checked_at"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"checks"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"scope"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"no network check is on record for this instance"</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="n">_read_record</span><span class="p">(</span><span class="n">instance_name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">status</span>
+    <span class="n">verified</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verified"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+    <span class="c1"># A record of a start that failed stays readable after the instance is</span>
+    <span class="c1"># gone; any other record counts only for the very instance it describes.</span>
+    <span class="k">if</span> <span class="n">pid</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">verified</span>
+    <span class="k">elif</span> <span class="n">verified</span><span class="p">:</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="n">_is_same_instance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">pid</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">status</span>
+    <span class="n">status</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+        <span class="n">requested</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"requested"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">),</span>
+        <span class="n">verified</span><span class="o">=</span><span class="n">verified</span><span class="p">,</span>
+        <span class="n">checked_at</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"checked_at"</span><span class="p">),</span>
+        <span class="n">checks</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">_CHECKS</span><span class="p">)</span> <span class="k">if</span> <span class="n">verified</span> <span class="k">else</span> <span class="p">[],</span>
+        <span class="n">scope</span><span class="o">=</span><span class="n">_SCOPE</span><span class="p">,</span>
+        <span class="n">reason</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">status</span>
+
+
+<div class="viewcode-block" id="instance_network_status">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.instance_network_status">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">instance_network_status</span><span class="p">(</span><span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Report the network policy an instance was started with.</span>
+
+<span class="sd">    Must run as the user who started the instance, on the same host.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    instance_name : str</span>
+<span class="sd">        Apptainer instance name.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        ``instance``, ``running``, ``requested`` (``"none"``, or ``"unknown"``</span>
+<span class="sd">        for an instance started without ``network="none"``), ``verified``</span>
+<span class="sd">        (bool), ``checked_at`` (UTC time or ``None``), ``checks`` (what the</span>
+<span class="sd">        check confirmed), ``scope`` (the check happened once, at start) and</span>
+<span class="sd">        ``reason`` (why it is not verified, or ``None``).</span>
+<span class="sd">    """</span>
+    <span class="n">pids</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">[</span><span class="s2">"instance"</span><span class="p">]:</span> <span class="n">i</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">_list_instances</span><span class="p">()}</span>
+    <span class="k">return</span> <span class="n">_describe</span><span class="p">(</span><span class="n">instance_name</span><span class="p">,</span> <span class="n">pids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">instance_name</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="list_instance_network_status">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.list_instance_network_status">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_instance_network_status</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return :func:`instance_network_status` for every running instance."""</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">_describe</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"instance"</span><span class="p">],</span> <span class="n">i</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">_list_instances</span><span class="p">()]</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p></p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+</body>
+</html>

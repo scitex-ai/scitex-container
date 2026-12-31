@@ -1,0 +1,561 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_container.apptainer._versioning &mdash; scitex-container 0.7.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+
+
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+</head>
+
+<body class="wy-body-for-nav">
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+
+
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-container
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_container.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-container</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">scitex_container.apptainer._versioning</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+
+  <h1>Source code for scitex_container.apptainer._versioning</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># Timestamp: "2026-02-25"</span>
+<span class="c1"># File: src/scitex_container/apptainer/_versioning.py</span>
+<span class="sd">"""Container version management: list, switch, rollback, deploy, cleanup.</span>
+
+<span class="sd">Supports both SIF images (scitex-v*.sif) and sandbox directories</span>
+<span class="sd">(sandbox-YYYYMMDD_HHMMSS/).</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">slogging</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._links</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_steps</span><span class="p">,</span> <span class="n">link_to</span><span class="p">,</span> <span class="n">linked_paths</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="n">_VERSION_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^scitex-v(.+)\.sif$"</span><span class="p">)</span>
+<span class="n">_BASE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^scitex-base-v(\d+)\.sif$"</span><span class="p">)</span>
+<span class="n">_SANDBOX_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^sandbox-(\d</span><span class="si">{8}</span><span class="s2">_\d</span><span class="si">{6}</span><span class="s2">)$"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_human_size</span><span class="p">(</span><span class="n">nbytes</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Convert bytes to human-readable size."""</span>
+    <span class="k">for</span> <span class="n">unit</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"B"</span><span class="p">,</span> <span class="s2">"KB"</span><span class="p">,</span> <span class="s2">"MB"</span><span class="p">,</span> <span class="s2">"GB"</span><span class="p">,</span> <span class="s2">"TB"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">nbytes</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1024</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">nbytes</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">nbytes</span> <span class="o">/=</span> <span class="mi">1024</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">nbytes</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> PB"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_version</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Extract version string from a scitex-v*.sif filename."""</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">_VERSION_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">m</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_version_key</span><span class="p">(</span><span class="n">version</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Sort key: 1.9 &lt; 1.10 &lt; 2.0rc1 &lt; 2.0 &lt; 2.0-2."""</span>
+    <span class="n">release</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+(?:\.\d+)*)?(.*)"</span><span class="p">,</span> <span class="n">version</span><span class="p">)</span><span class="o">.</span><span class="n">groups</span><span class="p">()</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[-_.]?(dev|a|b|c|alpha|beta|pre|preview|rc)\d*\b"</span><span class="p">,</span> <span class="n">rest</span><span class="p">)</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="k">else</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+)|(\D+)"</span><span class="p">,</span> <span class="n">rest</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="n">release</span> <span class="ow">or</span> <span class="s2">"0"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)],</span> <span class="ow">not</span> <span class="n">before</span><span class="p">,</span> <span class="n">parts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_versioned_sifs</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return scitex-v*.sif paths sorted by modification time (newest first)."""</span>
+    <span class="n">sifs</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">p</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">containers_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"scitex-v*.sif"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_VERSION_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+    <span class="p">]</span>
+    <span class="n">sifs</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sifs</span>
+
+
+<div class="viewcode-block" id="list_versions">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.list_versions">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_versions</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""List all versioned SIFs with metadata.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    containers_dir : Path</span>
+<span class="sd">        Directory containing SIF files.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list[dict]</span>
+<span class="sd">        Each dict contains keys: version, path, size, date, active.</span>
+<span class="sd">        Sorted by modification time (newest first).</span>
+<span class="sd">    """</span>
+    <span class="n">containers_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">active</span> <span class="o">=</span> <span class="n">get_active_version</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">sif</span> <span class="ow">in</span> <span class="n">_versioned_sifs</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">):</span>
+        <span class="n">version</span> <span class="o">=</span> <span class="n">_parse_version</span><span class="p">(</span><span class="n">sif</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">version</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">stat</span> <span class="o">=</span> <span class="n">sif</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span>
+        <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"version"</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>
+                <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif</span><span class="p">),</span>
+                <span class="s2">"size"</span><span class="p">:</span> <span class="n">_human_size</span><span class="p">(</span><span class="n">stat</span><span class="o">.</span><span class="n">st_size</span><span class="p">),</span>
+                <span class="s2">"date"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">stat</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span>
+                    <span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M"</span>
+                <span class="p">),</span>
+                <span class="s2">"active"</span><span class="p">:</span> <span class="n">version</span> <span class="o">==</span> <span class="n">active</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">results</span></div>
+
+
+
+<div class="viewcode-block" id="get_active_version">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.get_active_version">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_active_version</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Read current.sif symlink to determine active version.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    containers_dir : Path</span>
+<span class="sd">        Directory containing the current.sif symlink.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or None</span>
+<span class="sd">        Version string of the active SIF, or None if no symlink exists</span>
+<span class="sd">        or it does not point to a valid versioned SIF.</span>
+<span class="sd">    """</span>
+    <span class="n">containers_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">link</span> <span class="o">=</span> <span class="n">containers_dir</span> <span class="o">/</span> <span class="s2">"current.sif"</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">link</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="c1"># The version file can itself be a link into another store, so the last step</span>
+    <span class="c1"># alone does not tell the version.</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">link_steps</span><span class="p">(</span><span class="n">link</span><span class="p">):</span>
+        <span class="n">version</span> <span class="o">=</span> <span class="n">_parse_version</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">version</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">version</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="switch_version">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.switch_version">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">switch_version</span><span class="p">(</span>
+    <span class="n">version</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">containers_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">use_sudo</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Atomically switch current.sif symlink to scitex-v{version}.sif.</span>
+
+<span class="sd">    Uses ``ln -sf`` to create a temporary symlink, then ``mv -Tf`` for an</span>
+<span class="sd">    atomic rename on the same filesystem.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    version : str</span>
+<span class="sd">        Target version string (e.g. "2.19.5").</span>
+<span class="sd">    containers_dir : Path</span>
+<span class="sd">        Directory containing SIF files.</span>
+<span class="sd">    use_sudo : bool</span>
+<span class="sd">        If True, run ln/mv via sudo (needed for /opt/scitex paths).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    FileNotFoundError</span>
+<span class="sd">        If the target SIF does not exist.</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If the symlink switch fails.</span>
+<span class="sd">    """</span>
+    <span class="n">containers_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">target_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"scitex-v</span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">.sif"</span>
+    <span class="n">target_path</span> <span class="o">=</span> <span class="n">containers_dir</span> <span class="o">/</span> <span class="n">target_name</span>
+    <span class="n">link_path</span> <span class="o">=</span> <span class="n">containers_dir</span> <span class="o">/</span> <span class="s2">"current.sif"</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">target_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Version </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2"> not found: </span><span class="si">{</span><span class="n">target_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">tmp_link</span> <span class="o">=</span> <span class="n">containers_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">".current.sif.tmp.</span><span class="si">{</span><span class="nb">id</span><span class="p">(</span><span class="n">version</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"sudo"</span><span class="p">]</span> <span class="k">if</span> <span class="n">use_sudo</span> <span class="k">else</span> <span class="p">[]</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="o">*</span><span class="n">prefix</span><span class="p">,</span> <span class="s2">"ln"</span><span class="p">,</span> <span class="s2">"-sf"</span><span class="p">,</span> <span class="n">target_name</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">tmp_link</span><span class="p">)],</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="o">*</span><span class="n">prefix</span><span class="p">,</span> <span class="s2">"mv"</span><span class="p">,</span> <span class="s2">"-Tf"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">tmp_link</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">link_path</span><span class="p">)],</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CalledProcessError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">tmp_link</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Failed to switch to version </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Switched to version </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">version</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="rollback">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.rollback">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">rollback</span><span class="p">(</span>
+    <span class="n">containers_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">use_sudo</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Switch to the next lower version than the current one.</span>
+
+<span class="sd">    The version number decides, not the file date: a copy or a restore gives</span>
+<span class="sd">    old images new dates.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    containers_dir : Path</span>
+<span class="sd">        Directory containing SIF files.</span>
+<span class="sd">    use_sudo : bool</span>
+<span class="sd">        If True, run symlink commands via sudo.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        Version string that is now active after rollback.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If there is no current version or no previous version to roll back to.</span>
+<span class="sd">    """</span>
+    <span class="n">containers_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">active</span> <span class="o">=</span> <span class="n">get_active_version</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">active</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No active version found; cannot rollback"</span><span class="p">)</span>
+
+    <span class="n">sifs</span> <span class="o">=</span> <span class="n">_versioned_sifs</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">versions</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">_parse_version</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sifs</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="n">_version_key</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">versions</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">active</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Active version </span><span class="si">{</span><span class="n">active</span><span class="si">}</span><span class="s2"> not found in directory"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">idx</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">versions</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"No older version available to roll back to (current: </span><span class="si">{</span><span class="n">active</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+
+    <span class="n">previous</span> <span class="o">=</span> <span class="n">versions</span><span class="p">[</span><span class="n">idx</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Rolling back from </span><span class="si">%s</span><span class="s2"> to </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">active</span><span class="p">,</span> <span class="n">previous</span><span class="p">)</span>
+    <span class="n">switch_version</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">containers_dir</span><span class="p">,</span> <span class="n">use_sudo</span><span class="o">=</span><span class="n">use_sudo</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">previous</span></div>
+
+
+
+<span class="n">_DEPLOY_COPY</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">set -euo pipefail</span>
+<span class="s2">umask 022</span>
+
+<span class="s2"># Walk from a trusted directory. Each next name is checked while its parent</span>
+<span class="s2"># is still the working directory, so later operations use that directory.</span>
+<span class="s2">cd /</span>
+<span class="s2">if (( EUID == 0 )); then</span>
+<span class="s2">    read -r owner mode &lt;&lt;&lt; "$(stat -c '</span><span class="si">%u</span><span class="s2"> </span><span class="si">%a</span><span class="s2">' .)"</span>
+<span class="s2">    [[ $owner == 0 ]] &amp;&amp; (( (8#$mode &amp; 022) == 0 )) || exit 1</span>
+<span class="s2">fi</span>
+<span class="s2">remaining=${1#/}</span>
+<span class="s2">while [[ -n $remaining ]]; do</span>
+<span class="s2">    part=${remaining</span><span class="si">%%</span><span class="s2">/*}</span>
+<span class="s2">    remaining=${remaining#"$part"}</span>
+<span class="s2">    remaining=${remaining#/}</span>
+<span class="s2">    [[ -n $part &amp;&amp; $part != . ]] || continue</span>
+<span class="s2">    [[ $part != .. ]] || exit 1</span>
+<span class="s2">    if [[ ! -e ./$part &amp;&amp; ! -L ./$part ]]; then</span>
+<span class="s2">        mkdir -- "./$part" || [[ -d ./$part ]]</span>
+<span class="s2">    fi</span>
+<span class="s2">    [[ -d ./$part &amp;&amp; ! -L ./$part ]] || exit 1</span>
+<span class="s2">    read -r owner mode &lt;&lt;&lt; "$(stat -c '</span><span class="si">%u</span><span class="s2"> </span><span class="si">%a</span><span class="s2">' -- "./$part")"</span>
+<span class="s2">    [[ $owner == 0 || $owner == "$EUID" ]] || exit 1</span>
+<span class="s2">    if [[ -z $remaining ]]; then</span>
+<span class="s2">        [[ $owner == "$EUID" ]] &amp;&amp; (( (8#$mode &amp; 022) == 0 )) || exit 1</span>
+<span class="s2">    else</span>
+<span class="s2">        # A sticky system directory permits only the entry owner or the</span>
+<span class="s2">        # directory owner to replace an entry, including /tmp.</span>
+<span class="s2">        (( (8#$mode &amp; 022) == 0 || (8#$mode &amp; 01000) != 0 )) || exit 1</span>
+<span class="s2">    fi</span>
+<span class="s2">    cd -- "./$part"</span>
+<span class="s2">done</span>
+
+<span class="s2">stage=$(mktemp -d -- .scitex-deploy.XXXXXXXXXX)</span>
+<span class="s2">trap 'rm -rf -- "$stage"' EXIT</span>
+<span class="s2">cat &gt; "$stage/image"</span>
+<span class="s2">read -r digest _ &lt; &lt;(sha256sum -- "$stage/image")</span>
+<span class="s2">[[ $digest == "$3" ]]</span>
+<span class="s2">chmod -- "$4" "$stage/image"</span>
+<span class="s2">mv -Tf -- "$stage/image" "./$2"</span>
+<span class="s2">if [[ $5 == yes ]]; then</span>
+<span class="s2">    ln -s -- "$2" "$stage/current.sif"</span>
+<span class="s2">    mv -Tf -- "$stage/current.sif" ./current.sif</span>
+<span class="s2">fi</span>
+<span class="s2">"""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_deploy_file</span><span class="p">(</span>
+    <span class="n">source</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">target_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">activate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">use_sudo</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Copy one image, then replace its destination after checking the copy."""</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Deploying </span><span class="si">%s</span><span class="s2"> to </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">target_dir</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">source</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">,</span> <span class="n">buffering</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">image</span><span class="p">:</span>
+            <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+            <span class="k">while</span> <span class="n">chunk</span> <span class="o">:=</span> <span class="n">image</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">):</span>
+                <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+            <span class="n">image</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">mode</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fstat</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o755</span>
+            <span class="n">prefix</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"sudo"</span><span class="p">]</span> <span class="k">if</span> <span class="n">use_sudo</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span>
+                    <span class="o">*</span><span class="n">prefix</span><span class="p">,</span>
+                    <span class="s2">"/bin/bash"</span><span class="p">,</span>
+                    <span class="s2">"-c"</span><span class="p">,</span>
+                    <span class="n">_DEPLOY_COPY</span><span class="p">,</span>
+                    <span class="s2">"scitex-container deploy"</span><span class="p">,</span>
+                    <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">target_dir</span><span class="p">),</span>
+                    <span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                    <span class="n">digest</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode</span><span class="si">:</span><span class="s2">o</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="s2">"yes"</span> <span class="k">if</span> <span class="n">activate</span> <span class="k">else</span> <span class="s2">"no"</span><span class="p">,</span>
+                <span class="p">],</span>
+                <span class="n">stdin</span><span class="o">=</span><span class="n">image</span><span class="p">,</span>
+                <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CalledProcessError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not deploy </span><span class="si">{</span><span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">target_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+
+
+<div class="viewcode-block" id="deploy">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.deploy">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">deploy</span><span class="p">(</span>
+    <span class="n">source_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">target_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"/opt/scitex/singularity"</span><span class="p">),</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Copy active SIF and base SIF to target directory.</span>
+
+<span class="sd">    Copies the currently active ``scitex-v*.sif`` and the latest</span>
+<span class="sd">    ``scitex-base-v*.sif`` to *target_dir*, then recreates the</span>
+<span class="sd">    ``current.sif`` symlink there. Uses sudo for the copy. An image that is</span>
+<span class="sd">    already there stays in place until the new copy is complete and checked.</span>
+<span class="sd">    The target must be owned by root and writable only by its owner.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    source_dir : Path</span>
+<span class="sd">        Directory containing the built SIF files.</span>
+<span class="sd">    target_dir : Path</span>
+<span class="sd">        Deployment target directory (default: /opt/scitex/singularity).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If no active version is set or copy fails.</span>
+<span class="sd">    FileNotFoundError</span>
+<span class="sd">        If the active SIF or base SIF is missing.</span>
+<span class="sd">    """</span>
+    <span class="n">source_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">source_dir</span><span class="p">)</span>
+    <span class="n">target_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">target_dir</span><span class="p">)</span>
+
+    <span class="n">active</span> <span class="o">=</span> <span class="n">get_active_version</span><span class="p">(</span><span class="n">source_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">active</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No active version in source directory"</span><span class="p">)</span>
+
+    <span class="n">active_sif</span> <span class="o">=</span> <span class="n">source_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"scitex-v</span><span class="si">{</span><span class="n">active</span><span class="si">}</span><span class="s2">.sif"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">active_sif</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Active SIF not found: </span><span class="si">{</span><span class="n">active_sif</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">base_sifs</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">source_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"scitex-base-v*.sif"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">()),</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span>
+        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">base_sifs</span><span class="p">:</span>
+        <span class="n">_deploy_file</span><span class="p">(</span><span class="n">base_sifs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">target_dir</span><span class="p">)</span>
+
+    <span class="n">_deploy_file</span><span class="p">(</span><span class="n">active_sif</span><span class="p">,</span> <span class="n">target_dir</span><span class="p">,</span> <span class="n">activate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Deploy complete: version </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">active</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="cleanup">
+<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.cleanup">[docs]</a>
+<span class="nd">@supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">cleanup</span><span class="p">(</span>
+    <span class="n">containers_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">keep</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Remove old scitex-v*.sif files, keeping the N most recent.</span>
+
+<span class="sd">    Never removes the active version, any other file that a link points to, or</span>
+<span class="sd">    any ``scitex-base-v*.sif`` base images.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    containers_dir : Path</span>
+<span class="sd">        Directory containing SIF files.</span>
+<span class="sd">    keep : int</span>
+<span class="sd">        Number of most-recent versioned SIFs to keep (default: 3).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list[Path]</span>
+<span class="sd">        Paths of removed SIF files.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If ``keep`` is negative.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">keep</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"keep must be 0 or more, not </span><span class="si">{</span><span class="n">keep</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">containers_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">linked</span> <span class="o">=</span> <span class="n">linked_paths</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">sifs</span> <span class="o">=</span> <span class="n">_versioned_sifs</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">removed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="n">kept</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">sif</span> <span class="ow">in</span> <span class="n">sifs</span><span class="p">:</span>
+        <span class="n">link</span> <span class="o">=</span> <span class="n">link_to</span><span class="p">(</span><span class="n">sif</span><span class="p">,</span> <span class="n">linked</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">link</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Kept </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2"> points to it"</span><span class="p">,</span> <span class="n">sif</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">link</span><span class="p">)</span>
+            <span class="k">continue</span>
+
+        <span class="k">if</span> <span class="n">kept</span> <span class="o">&lt;</span> <span class="n">keep</span><span class="p">:</span>
+            <span class="n">kept</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">continue</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Removing old SIF: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">sif</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">sif</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+        <span class="n">removed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sif</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">removed</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p></p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+</body>
+</html>

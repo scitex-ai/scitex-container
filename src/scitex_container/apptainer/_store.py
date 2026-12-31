@@ -321,6 +321,7 @@ def prune(root: str | Path, layer: str, retain: int) -> list[str]:
     """Prune old builds of ``layer``, keeping the ``retain`` most recent.
 
     Never removes:
+
     - the ``retain`` most-recent builds (by ``<ts>``),
     - any build that a link points to: the top link, the inner boot link, or
       another link beside, above or below the layer folder,

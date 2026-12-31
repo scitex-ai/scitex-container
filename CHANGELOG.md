@@ -37,8 +37,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `deploy()` checks each image copy before replacing it and requires a root-owned
   deployment directory writable only by its owner. An interrupted copy leaves
   the previous image available.
-- Source and wheel distributions omit generated Sphinx output. The online documentation
-  remains available.
+- The wheel includes refreshed Sphinx documentation for offline browsing and the SciTeX Hub.
 - `docker rebuild`, `restart` and `status` search only in `project_dir` when it is given. Until
   now a wrong or empty folder made them take the compose file of the current folder, so
   `restart` could stop another project.

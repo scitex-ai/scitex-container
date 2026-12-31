@@ -63,7 +63,10 @@ Repository = "https://github.com/scitex-ai/scitex-container.git"
 
 [tool.hatch.build]
 exclude = [
-    "/src/scitex_container/_sphinx_html",
+    "/src/scitex_container/_sphinx_html/.doctrees",
+    "/src/scitex_container/_sphinx_html/.buildinfo",
+    "/src/scitex_container/_sphinx_html/_sources",
+    "/src/scitex_container/_sphinx_html/**/fonts",
     "/examples/*_out/FINISHED_SUCCESS/**/logs",
 ]
 
