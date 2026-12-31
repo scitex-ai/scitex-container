@@ -781,6 +781,7 @@ flycheck_*.el
 # with at least one entry; the contents are the captured demo run.
 !examples/*_out/FINISHED_SUCCESS/
 !examples/*_out/FINISHED_SUCCESS/**
+examples/*_out/FINISHED_SUCCESS/**/logs/
 
 slurm_logs
 
