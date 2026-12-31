@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_container.apptainer._build &mdash; scitex-container 0.2.1 documentation</title>
+  <title>scitex_container.apptainer._build &mdash; scitex-container 0.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             scitex-container
           </a>
@@ -51,6 +52,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -80,51 +82,77 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_container.apptainer._build</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-05-12&quot;</span>
+<span class="c1"># Timestamp: "2026-07-02"</span>
 <span class="c1"># File: src/scitex_container/apptainer/_build.py</span>
-<span class="sd">&quot;&quot;&quot;Build Apptainer/Singularity SIF or sandbox from .def file.</span>
+<span class="sd">"""Build Apptainer/Singularity SIF or sandbox from .def file.</span>
 
 <span class="sd">Dir-per-image layout — every artifact for one ``&lt;name&gt;.def`` lives in</span>
-<span class="sd">its own ``&lt;out_dir&gt;/&lt;name&gt;/`` subdir alongside a top-level symlink:</span>
+<span class="sd">its own ``&lt;out_dir&gt;/&lt;name&gt;/`` subdir, and the built SIF is published</span>
+<span class="sd">through TWO stable symlinks (each swapped atomically on a successful</span>
+<span class="sd">build), so the live paths every consumer boots from never point at a</span>
+<span class="sd">half-written image:</span>
 
 <span class="sd">    containers/</span>
-<span class="sd">    ├── &lt;name&gt;.def                      (the recipe — caller-managed input)</span>
-<span class="sd">    ├── &lt;name&gt;.sif -&gt; &lt;name&gt;/&lt;name&gt;.sif (convenience symlink)</span>
+<span class="sd">    ├── &lt;name&gt;.def                          (the recipe — caller-managed input)</span>
+<span class="sd">    ├── &lt;name&gt;.sif -&gt; &lt;name&gt;/&lt;name&gt;-&lt;ts&gt;.sif (top-level convenience symlink)</span>
 <span class="sd">    └── &lt;name&gt;/</span>
-<span class="sd">        ├── &lt;name&gt;.sif                  (the built image)</span>
-<span class="sd">        ├── &lt;name&gt;.def                  (snapshot of the recipe at build time)</span>
-<span class="sd">        ├── &lt;name&gt;.build-YYYY-MMDD-HHMMSS.log  (full build log)</span>
-<span class="sd">        └── .def-hash                   (sha256 of the recipe, for skip-rebuild)</span>
+<span class="sd">        ├── &lt;name&gt;-&lt;ts&gt;.sif                  (the built image — timestamped)</span>
+<span class="sd">        ├── &lt;name&gt;.sif -&gt; &lt;name&gt;-&lt;ts&gt;.sif    (stable inner symlink; boot here)</span>
+<span class="sd">        ├── &lt;name&gt;.def                       (snapshot of the recipe at build time)</span>
+<span class="sd">        ├── &lt;name&gt;.build-YYYY-MMDD-HHMMSS.log (full build log)</span>
+<span class="sd">        └── .def-hash                        (sha256 of the recipe built last)</span>
 
-<span class="sd">The symlink lets recipes that say ``From: ./&lt;base-name&gt;.sif`` work</span>
-<span class="sd">when the next layer builds from the containers dir as cwd, without</span>
-<span class="sd">the recipe needing to know about the dir-per-image layout.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Atomic build strategy (the SSOT for safe SIF builds — sac consumes this</span>
+<span class="sd">rather than running ``apptainer build --force`` in place):</span>
+
+<span class="sd">- Build into a fresh, timestamped ``&lt;name&gt;-&lt;ts&gt;.sif`` — never overwrite</span>
+<span class="sd">  a live image in place.</span>
+<span class="sd">- On success, atomically repoint BOTH stable symlinks (temp symlink +</span>
+<span class="sd">  ``os.replace``, via ``_store.atomic_symlink``):</span>
+<span class="sd">    * INNER   ``&lt;name&gt;/&lt;name&gt;.sif -&gt; &lt;name&gt;-&lt;ts&gt;.sif``  — the path agents</span>
+<span class="sd">      boot from (kept stable so consumer specs never churn).</span>
+<span class="sd">    * TOP     ``&lt;name&gt;.sif -&gt; &lt;name&gt;/&lt;name&gt;-&lt;ts&gt;.sif``  — so recipes that</span>
+<span class="sd">      say ``From: ./&lt;name&gt;.sif`` (resolved against the build cwd) keep</span>
+<span class="sd">      working across layers.</span>
+<span class="sd">- Retain the last N timestamped SIFs for rollback (``retain``; defaults</span>
+<span class="sd">  to the image config's ``retain``). The live symlink targets are never</span>
+<span class="sd">  pruned.</span>
+<span class="sd">- A failed build raises before any swap, leaving the prior symlinks and</span>
+<span class="sd">  their targets fully intact.</span>
+
+<span class="sd">The build cwd (``cwd``) is the directory apptainer resolves the .def's</span>
+<span class="sd">relative ``%files`` sources and ``From: ./&lt;other&gt;.sif`` against. It</span>
+<span class="sd">defaults to ``out_dir`` (back-compat: the top-level ``&lt;name&gt;.sif``</span>
+<span class="sd">symlinks live there), but a caller staging ``%files`` into a separate</span>
+<span class="sd">build context can set it independently of where the SIF lands.</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_dt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">slogging</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_store</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._build_storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">prepare_build_environment</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">detect_container_cmd</span><span class="p">,</span> <span class="n">find_containers_dir</span>
 
-<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="build">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.build">[docs]</a>
 <span class="nd">@supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
-    <span class="n">def_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;scitex-cloud-shared-v0.1.0&quot;</span><span class="p">,</span>
+    <span class="n">def_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"scitex-cloud-shared-v0.1.0"</span><span class="p">,</span>
     <span class="n">output_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">sandbox</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
@@ -133,8 +161,11 @@
     <span class="n">image_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">use_sudo</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">fakeroot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">retain</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">minimum_tmp_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build Apptainer/Singularity SIF or sandbox from .def file.</span>
+<span class="w">    </span><span class="sd">"""Build Apptainer/Singularity SIF or sandbox from .def file.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -143,7 +174,7 @@
 <span class="sd">        the discovered containers dir. Ignored if ``def_path`` is given.</span>
 <span class="sd">    output_dir : str or Path, optional</span>
 <span class="sd">        Directory under which the per-image subdir is created (i.e.</span>
-<span class="sd">        the artifact lands at ``&lt;output_dir&gt;/&lt;image_name&gt;/&lt;image_name&gt;.sif``).</span>
+<span class="sd">        the artifact lands at ``&lt;output_dir&gt;/&lt;image_name&gt;/&lt;image_name&gt;-&lt;ts&gt;.sif``).</span>
 <span class="sd">        Defaults to the directory containing the resolved ``.def`` file.</span>
 <span class="sd">    force : bool</span>
 <span class="sd">        Force rebuild even if .def is unchanged.</span>
@@ -155,19 +186,45 @@
 <span class="sd">        (e.g. scitex-agent-container, whose recipes ship inside its</span>
 <span class="sd">        own wheel) bypass ``find_containers_dir``. When given,</span>
 <span class="sd">        ``def_name`` is ignored for lookup and ``image_name`` defaults</span>
-<span class="sd">        to the .def&#39;s stem.</span>
+<span class="sd">        to the .def's stem.</span>
 <span class="sd">    image_name : str, optional</span>
 <span class="sd">        Name of the per-image subdir + artifact stem (i.e. the artifact</span>
-<span class="sd">        lands at ``&lt;output_dir&gt;/&lt;image_name&gt;/&lt;image_name&gt;.sif``).</span>
+<span class="sd">        lands at ``&lt;output_dir&gt;/&lt;image_name&gt;/&lt;image_name&gt;-&lt;ts&gt;.sif``).</span>
 <span class="sd">        Defaults to ``def_name`` (or the .def stem when ``def_path``</span>
 <span class="sd">        is given). Use this when the on-disk recipe is named</span>
-<span class="sd">        differently from the image you want to produce — e.g. sac&#39;s</span>
+<span class="sd">        differently from the image you want to produce — e.g. sac's</span>
 <span class="sd">        ``apptainer-base.def`` → ``sac-base/sac-base.sif``.</span>
+<span class="sd">    use_sudo : bool</span>
+<span class="sd">        Prefix the build with ``sudo``.</span>
+<span class="sd">    fakeroot : bool, optional</span>
+<span class="sd">        Pass ``--fakeroot``. Defaults to True for sandbox builds (needed</span>
+<span class="sd">        to chown files inside the sandbox tree as the build user) and</span>
+<span class="sd">        False for SIF builds. Set explicitly to override.</span>
+<span class="sd">    cwd : str or Path, optional</span>
+<span class="sd">        Build context — the directory apptainer resolves the .def's</span>
+<span class="sd">        relative ``%files`` sources and ``From: ./&lt;other&gt;.sif`` layer</span>
+<span class="sd">        references against. Defaults to ``output_dir`` (back-compat).</span>
+<span class="sd">        Set this when the ``%files`` staging dir must be independent of</span>
+<span class="sd">        where the produced SIF lands.</span>
+<span class="sd">    retain : int, optional</span>
+<span class="sd">        Number of *previous* timestamped SIFs to keep per image for</span>
+<span class="sd">        rollback. The just-published (live) build is always kept, so</span>
+<span class="sd">        ``retain=N`` leaves up to ``N + 1`` SIFs on disk; older ones are</span>
+<span class="sd">        pruned after a successful build. Defaults to the image config's</span>
+<span class="sd">        ``retain`` resolved from ``output_dir`` (via ``_store.prune``,</span>
+<span class="sd">        the same retention the reproducible store uses). SIF builds only.</span>
+<span class="sd">    minimum_tmp_bytes : int</span>
+<span class="sd">        Known lower bound for free runtime build-temp space. Reproducible</span>
+<span class="sd">        verification supplies the rough SIF size; the runtime can require</span>
+<span class="sd">        more while constructing its uncompressed root filesystem.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    Path</span>
-<span class="sd">        Path to the built .sif file or sandbox directory.</span>
+<span class="sd">        For a SIF build, the resolved real timestamped image</span>
+<span class="sd">        (``&lt;output_dir&gt;/&lt;image_name&gt;/&lt;image_name&gt;-&lt;ts&gt;.sif``); the stable</span>
+<span class="sd">        boot symlink is ``&lt;output_dir&gt;/&lt;image_name&gt;/&lt;image_name&gt;.sif``.</span>
+<span class="sd">        For a sandbox build, the sandbox directory path.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -175,7 +232,7 @@
 <span class="sd">        If .def file or container command not found.</span>
 <span class="sd">    RuntimeError</span>
 <span class="sd">        If build fails.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">cmd</span> <span class="o">=</span> <span class="n">detect_container_cmd</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">def_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">resolved_def</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">def_path</span><span class="p">)</span>
@@ -183,113 +240,304 @@
             <span class="n">resolved_def</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span> <span class="o">/</span> <span class="n">resolved_def</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">containers_dir</span> <span class="o">=</span> <span class="n">find_containers_dir</span><span class="p">()</span>
-        <span class="n">resolved_def</span> <span class="o">=</span> <span class="n">containers_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">def_name</span><span class="si">}</span><span class="s2">.def&quot;</span>
+        <span class="n">resolved_def</span> <span class="o">=</span> <span class="n">containers_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">def_name</span><span class="si">}</span><span class="s2">.def"</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">resolved_def</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Definition file not found: </span><span class="si">{</span><span class="n">resolved_def</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Definition file not found: </span><span class="si">{</span><span class="n">resolved_def</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="n">name</span> <span class="o">=</span> <span class="n">image_name</span> <span class="ow">or</span> <span class="p">(</span><span class="n">def_name</span> <span class="k">if</span> <span class="n">def_path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">resolved_def</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span>
     <span class="n">out_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">output_dir</span> <span class="k">else</span> <span class="n">resolved_def</span><span class="o">.</span><span class="n">parent</span>
     <span class="n">image_dir</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="n">name</span>
     <span class="n">image_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">sandbox</span><span class="p">:</span>
-        <span class="n">output_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.sandbox&quot;</span>
-        <span class="n">hash_file</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="s2">&quot;.sandbox-hash&quot;</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">output_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.sif&quot;</span>
-        <span class="n">hash_file</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="s2">&quot;.def-hash&quot;</span>
+    <span class="c1"># Build context: what apptainer resolves relative ``%files`` and</span>
+    <span class="c1"># ``From: ./&lt;other&gt;.sif`` against. Defaults to out_dir (where the</span>
+    <span class="c1"># top-level ``&lt;name&gt;.sif`` symlinks live), overridable by callers that</span>
+    <span class="c1"># stage ``%files`` elsewhere.</span>
+    <span class="n">build_cwd</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">out_dir</span>
 
+    <span class="k">if</span> <span class="n">sandbox</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_build_sandbox</span><span class="p">(</span>
+            <span class="n">cmd</span><span class="o">=</span><span class="n">cmd</span><span class="p">,</span>
+            <span class="n">resolved_def</span><span class="o">=</span><span class="n">resolved_def</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">image_dir</span><span class="o">=</span><span class="n">image_dir</span><span class="p">,</span>
+            <span class="n">build_cwd</span><span class="o">=</span><span class="n">build_cwd</span><span class="p">,</span>
+            <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span>
+            <span class="n">use_sudo</span><span class="o">=</span><span class="n">use_sudo</span><span class="p">,</span>
+            <span class="n">fakeroot</span><span class="o">=</span><span class="n">fakeroot</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">_build_sif</span><span class="p">(</span>
+        <span class="n">cmd</span><span class="o">=</span><span class="n">cmd</span><span class="p">,</span>
+        <span class="n">resolved_def</span><span class="o">=</span><span class="n">resolved_def</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">out_dir</span><span class="o">=</span><span class="n">out_dir</span><span class="p">,</span>
+        <span class="n">image_dir</span><span class="o">=</span><span class="n">image_dir</span><span class="p">,</span>
+        <span class="n">build_cwd</span><span class="o">=</span><span class="n">build_cwd</span><span class="p">,</span>
+        <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span>
+        <span class="n">use_sudo</span><span class="o">=</span><span class="n">use_sudo</span><span class="p">,</span>
+        <span class="n">fakeroot</span><span class="o">=</span><span class="n">fakeroot</span><span class="p">,</span>
+        <span class="n">retain</span><span class="o">=</span><span class="n">retain</span><span class="p">,</span>
+        <span class="n">minimum_tmp_bytes</span><span class="o">=</span><span class="n">minimum_tmp_bytes</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_build_sif</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">resolved_def</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">out_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">image_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">build_cwd</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">use_sudo</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">fakeroot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">retain</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">minimum_tmp_bytes</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Atomic timestamped SIF build with dual stable-symlink publish."""</span>
+    <span class="n">hash_file</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="s2">".def-hash"</span>
+    <span class="n">inner_link</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.sif"</span>  <span class="c1"># stable boot symlink</span>
+    <span class="n">current_hash</span> <span class="o">=</span> <span class="n">_hash_file</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">)</span>
+
+    <span class="c1"># Skip-rebuild: the stable inner symlink resolves to an existing SIF</span>
+    <span class="c1"># and the recipe hash is unchanged. (A pre-atomic-layout real file at</span>
+    <span class="c1"># the inner path is intentionally not skip-eligible — the next build</span>
+    <span class="c1"># migrates it into the atomic layout.)</span>
+    <span class="c1"># The hash must be the one of the linked image: after a roll-back that is not</span>
+    <span class="c1"># the image that was built last.</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">force</span> <span class="ow">and</span> <span class="n">inner_link</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">():</span>
+        <span class="n">resolved_sif</span> <span class="o">=</span> <span class="n">inner_link</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">resolved_sif</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">_store</span><span class="o">.</span><span class="n">recipe_hash</span><span class="p">(</span><span class="n">resolved_sif</span><span class="p">)</span> <span class="o">==</span> <span class="n">current_hash</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Output is up-to-date (hash: </span><span class="si">%s</span><span class="s2">...)"</span><span class="p">,</span> <span class="n">current_hash</span><span class="p">[:</span><span class="mi">12</span><span class="p">])</span>
+            <span class="k">return</span> <span class="n">resolved_sif</span>
+
+    <span class="c1"># Until the image exists, the claim keeps other builds off this &lt;ts&gt;, so the</span>
+    <span class="c1"># clean-up after a failure cannot hit the image of another build.</span>
+    <span class="k">with</span> <span class="n">_store</span><span class="o">.</span><span class="n">claim_timestamp</span><span class="p">(</span><span class="n">image_dir</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">as</span> <span class="n">ts</span><span class="p">:</span>
+        <span class="n">log_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.build-</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">.log"</span>
+        <span class="n">output_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">.sif"</span>
+
+        <span class="c1"># SIF builds are rootless when apptainer is setuid-installed; fakeroot</span>
+        <span class="c1"># off by default (caller can override).</span>
+        <span class="n">fakeroot</span> <span class="o">=</span> <span class="kc">False</span> <span class="k">if</span> <span class="n">fakeroot</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fakeroot</span>
+
+        <span class="n">privilege_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"sudo"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">]</span> <span class="k">if</span> <span class="n">use_sudo</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="n">flag_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">fakeroot</span><span class="p">:</span>
+            <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--fakeroot"</span><span class="p">]</span>
+        <span class="c1"># --force only guards the fresh timestamped target against a partial</span>
+        <span class="c1"># left by a crashed same-ts build; it never overwrites a live image.</span>
+        <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--force"</span><span class="p">]</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Building image </span><span class="si">%s</span><span class="s2"> from </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">output_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">resolved_def</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">build_args</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="o">*</span><span class="n">privilege_args</span><span class="p">,</span>
+            <span class="n">cmd</span><span class="p">,</span>
+            <span class="s2">"build"</span><span class="p">,</span>
+            <span class="o">*</span><span class="n">flag_args</span><span class="p">,</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">output_path</span><span class="p">),</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">),</span>
+        <span class="p">]</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Build log → </span><span class="si">%s</span><span class="s2"> (cwd=</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span> <span class="n">log_path</span><span class="p">,</span> <span class="n">build_cwd</span><span class="p">)</span>
+        <span class="n">build_env</span> <span class="o">=</span> <span class="n">prepare_build_environment</span><span class="p">(</span>
+            <span class="n">runtime</span><span class="o">=</span><span class="n">cmd</span><span class="p">,</span>
+            <span class="n">build_root</span><span class="o">=</span><span class="n">image_dir</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span>
+            <span class="n">minimum_tmp_bytes</span><span class="o">=</span><span class="n">minimum_tmp_bytes</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="s2">"Build storage: tmp=</span><span class="si">%s</span><span class="s2"> cache=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">build_env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"APPTAINER_TMPDIR"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">build_env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SINGULARITY_TMPDIR"</span><span class="p">),</span>
+            <span class="n">build_env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"APPTAINER_CACHEDIR"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">build_env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SINGULARITY_CACHEDIR"</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">log_fh</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="n">build_args</span><span class="p">,</span>
+                <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">build_cwd</span><span class="p">),</span>
+                <span class="n">env</span><span class="o">=</span><span class="n">build_env</span><span class="p">,</span>
+                <span class="n">stdout</span><span class="o">=</span><span class="n">log_fh</span><span class="p">,</span>
+                <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">STDOUT</span><span class="p">,</span>
+                <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># The live symlinks were never touched — remove only the partial</span>
+            <span class="c1"># artifact so it can't be mistaken for a good build.</span>
+            <span class="k">if</span> <span class="n">output_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">output_path</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+                <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+                    <span class="k">pass</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Build failed with exit code </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">; see </span><span class="si">{</span><span class="n">log_path</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+    <span class="c1"># Snapshot the recipe alongside the artifact ON SUCCESS, in lockstep</span>
+    <span class="c1"># with the hash that describes it. Both used to be written at different</span>
+    <span class="c1"># moments — the ``.def`` copy before the build, the ``.def-hash`` after</span>
+    <span class="c1"># it — so an interrupted or failed build left a recipe snapshot</span>
+    <span class="c1"># describing a build that never finished, permanently disagreeing with</span>
+    <span class="c1"># the hash beside it (measured on a live host 2026-08-12: the ``.def``</span>
+    <span class="c1"># hashed b7564978… while ``.def-hash`` said 47c7bbfc…, and the live SIF</span>
+    <span class="c1"># was neither). Writing both here makes the pair atomic in practice:</span>
+    <span class="c1"># a failed build leaves the PREVIOUS build's snapshot + hash intact,</span>
+    <span class="c1"># which is the only self-consistent thing to leave behind.</span>
+    <span class="n">shutil</span><span class="o">.</span><span class="n">copy2</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">,</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.def"</span><span class="p">)</span>
+    <span class="n">hash_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">current_hash</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">output_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".def-hash"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">current_hash</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Atomically publish the new build through both stable symlinks, before</span>
+    <span class="c1"># prune so retention sees the new build as active and never prunes it.</span>
+    <span class="n">_publish_atomic</span><span class="p">(</span><span class="n">out_dir</span><span class="p">,</span> <span class="n">image_dir</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">ts</span><span class="p">)</span>
+
+    <span class="c1"># Retention: keep the last N timestamped SIFs; the active target (the</span>
+    <span class="c1"># symlinks just written) is always protected. Reuses the store's prune.</span>
+    <span class="k">if</span> <span class="n">retain</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_config</span>
+
+        <span class="n">retain</span> <span class="o">=</span> <span class="n">load_config</span><span class="p">(</span><span class="n">out_dir</span><span class="p">)</span><span class="o">.</span><span class="n">retain</span>
+    <span class="n">_store</span><span class="o">.</span><span class="n">prune</span><span class="p">(</span><span class="n">out_dir</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">retain</span><span class="p">)</span>
+
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Build complete: </span><span class="si">%s</span><span class="s2"> (published </span><span class="si">%s</span><span class="s2">.sif)"</span><span class="p">,</span> <span class="n">output_path</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+
+    <span class="c1"># Auto-freeze: capture this build's version set into an ARTIFACT-SCOPED</span>
+    <span class="c1"># lock, ``&lt;image_dir&gt;/&lt;name&gt;-&lt;ts&gt;.lock``.</span>
+    <span class="c1">#</span>
+    <span class="c1"># This used to call ``_freeze.freeze(output_path, output_dir=out_dir)``,</span>
+    <span class="c1"># which wrote three FIXED names (``requirements-lock.txt`` /</span>
+    <span class="c1"># ``dpkg-lock.txt`` / ``node-lock.txt``) at the containers ROOT. Three</span>
+    <span class="c1"># problems, all fixed by scoping the lock to the artifact:</span>
+    <span class="c1">#</span>
+    <span class="c1">#   1. Cross-layer clobber — a ``sac-scitex`` build overwrote the</span>
+    <span class="c1">#      ``sac-base`` record, so the next base build destroyed the</span>
+    <span class="c1">#      current SIF's only fingerprint. Nothing tied a lock to the SIF</span>
+    <span class="c1">#      it described.</span>
+    <span class="c1">#   2. Host bleed — ``freeze`` execs without ``--cleanenv --no-home``,</span>
+    <span class="c1">#      so apptainer auto-mounts ``$HOME`` and ``pip freeze`` captured</span>
+    <span class="c1">#      the HOST environment. ``capture_lock`` isolates (see</span>
+    <span class="c1">#      ``_lockgen._exec_capture``), so what lands is the CONTAINER's</span>
+    <span class="c1">#      version set — the only one that means anything here.</span>
+    <span class="c1">#   3. Unprunable — root-level fixed names outlived every retention</span>
+    <span class="c1">#      sweep. ``&lt;name&gt;-&lt;ts&gt;.lock`` is exactly the path</span>
+    <span class="c1">#      ``_store._remove_build`` already deletes, so locks now age out</span>
+    <span class="c1">#      with the SIF they describe.</span>
+    <span class="c1">#</span>
+    <span class="c1"># The format is the same combined ``.lock`` the reproducible round-trip</span>
+    <span class="c1"># writes, so a plain build's lock and a round-trip lock are directly</span>
+    <span class="c1"># comparable. ``_freeze.freeze`` itself is unchanged and still backs the</span>
+    <span class="c1"># explicit ``container freeze`` verb.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">._lockgen</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_lock</span>
+
+        <span class="n">lock_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">.lock"</span>
+        <span class="n">capture_lock</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">lock_path</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Auto-freeze: lock saved at </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">lock_path</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Auto-freeze failed (non-fatal): </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">output_path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_build_sandbox</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">resolved_def</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">image_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">build_cwd</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">use_sudo</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">fakeroot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Build a sandbox directory (in place; not atomically swappable)."""</span>
+    <span class="n">output_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.sandbox"</span>
+    <span class="n">hash_file</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="s2">".sandbox-hash"</span>
     <span class="n">current_hash</span> <span class="o">=</span> <span class="n">_hash_file</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">force</span> <span class="ow">and</span> <span class="n">output_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">hash_file</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="n">stored_hash</span> <span class="o">=</span> <span class="n">hash_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">current_hash</span> <span class="o">==</span> <span class="n">stored_hash</span><span class="p">:</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Output is up-to-date (hash: </span><span class="si">%s</span><span class="s2">...)&quot;</span><span class="p">,</span> <span class="n">current_hash</span><span class="p">[:</span><span class="mi">12</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">hash_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">current_hash</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Output is up-to-date (hash: </span><span class="si">%s</span><span class="s2">...)"</span><span class="p">,</span> <span class="n">current_hash</span><span class="p">[:</span><span class="mi">12</span><span class="p">])</span>
             <span class="k">return</span> <span class="n">output_path</span>
 
-    <span class="c1"># Snapshot the recipe alongside the artifact so the build is</span>
-    <span class="c1"># self-describing even if the source .def is later edited.</span>
-    <span class="n">shutil</span><span class="o">.</span><span class="n">copy2</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">,</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.def&quot;</span><span class="p">)</span>
+    <span class="n">ts</span> <span class="o">=</span> <span class="n">_store</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
+    <span class="n">log_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.build-</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">.log"</span>
 
-    <span class="n">ts</span> <span class="o">=</span> <span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">&quot;%Y-%m</span><span class="si">%d</span><span class="s2">-%H%M%S&quot;</span><span class="p">)</span>
-    <span class="n">log_path</span> <span class="o">=</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.build-</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">.log&quot;</span>
+    <span class="c1"># Sandbox builds need fakeroot to chown files inside the tree as the</span>
+    <span class="c1"># build user; on by default (caller can override).</span>
+    <span class="n">fakeroot</span> <span class="o">=</span> <span class="kc">True</span> <span class="k">if</span> <span class="n">fakeroot</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fakeroot</span>
 
-    <span class="c1"># Default fakeroot policy: ON for sandbox builds (the original</span>
-    <span class="c1"># behaviour; needed to chown files inside the sandbox tree as the</span>
-    <span class="c1"># build user), OFF for SIF builds (apptainer&#39;s SIF format is</span>
-    <span class="c1"># already rootless when the host has setuid-installed apptainer</span>
-    <span class="c1"># OR the user passes ``--fakeroot`` explicitly). Caller can override.</span>
-    <span class="k">if</span> <span class="n">fakeroot</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">fakeroot</span> <span class="o">=</span> <span class="n">sandbox</span>
-
-    <span class="n">privilege_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">if</span> <span class="n">use_sudo</span><span class="p">:</span>
-        <span class="n">privilege_args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;sudo&quot;</span><span class="p">)</span>
-
-    <span class="n">flag_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">if</span> <span class="n">sandbox</span><span class="p">:</span>
-        <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--sandbox&quot;</span><span class="p">]</span>
+    <span class="n">privilege_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"sudo"</span><span class="p">,</span> <span class="s2">"-E"</span><span class="p">]</span> <span class="k">if</span> <span class="n">use_sudo</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">flag_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"--sandbox"</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">fakeroot</span><span class="p">:</span>
-        <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--fakeroot&quot;</span><span class="p">]</span>
-    <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--force&quot;</span><span class="p">]</span>
+        <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--fakeroot"</span><span class="p">]</span>
+    <span class="n">flag_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--force"</span><span class="p">]</span>
 
-    <span class="n">kind</span> <span class="o">=</span> <span class="s2">&quot;sandbox&quot;</span> <span class="k">if</span> <span class="n">sandbox</span> <span class="k">else</span> <span class="s2">&quot;image&quot;</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Building </span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2"> from </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">output_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">resolved_def</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Building sandbox </span><span class="si">%s</span><span class="s2"> from </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">output_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">resolved_def</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
     <span class="n">build_args</span> <span class="o">=</span> <span class="p">[</span>
         <span class="o">*</span><span class="n">privilege_args</span><span class="p">,</span>
         <span class="n">cmd</span><span class="p">,</span>
-        <span class="s2">&quot;build&quot;</span><span class="p">,</span>
+        <span class="s2">"build"</span><span class="p">,</span>
         <span class="o">*</span><span class="n">flag_args</span><span class="p">,</span>
         <span class="nb">str</span><span class="p">(</span><span class="n">output_path</span><span class="p">),</span>
         <span class="nb">str</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">),</span>
     <span class="p">]</span>
 
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Build log → </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">log_path</span><span class="p">)</span>
-    <span class="c1"># Recipes commonly reference ``./&lt;other&gt;.sif`` (resolved against</span>
-    <span class="c1"># cwd) when layering on top of a prior build — running with the</span>
-    <span class="c1"># containers dir as cwd keeps that working.</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="s2">&quot;wb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">log_fh</span><span class="p">:</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Build log → </span><span class="si">%s</span><span class="s2"> (cwd=</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span> <span class="n">log_path</span><span class="p">,</span> <span class="n">build_cwd</span><span class="p">)</span>
+    <span class="n">build_env</span> <span class="o">=</span> <span class="n">prepare_build_environment</span><span class="p">(</span>
+        <span class="n">runtime</span><span class="o">=</span><span class="n">cmd</span><span class="p">,</span>
+        <span class="n">build_root</span><span class="o">=</span><span class="n">image_dir</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="c1"># The build works in place. Until it is complete the folder matches no recipe.</span>
+    <span class="n">hash_file</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">log_fh</span><span class="p">:</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
             <span class="n">build_args</span><span class="p">,</span>
-            <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">out_dir</span><span class="p">),</span>
+            <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">build_cwd</span><span class="p">),</span>
+            <span class="n">env</span><span class="o">=</span><span class="n">build_env</span><span class="p">,</span>
             <span class="n">stdout</span><span class="o">=</span><span class="n">log_fh</span><span class="p">,</span>
             <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">STDOUT</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Build failed with exit code </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">; see </span><span class="si">{</span><span class="n">log_path</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"Build failed with exit code </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">; see </span><span class="si">{</span><span class="n">log_path</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
 
-    <span class="n">hash_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">current_hash</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="c1"># Recipe snapshot + hash together, ON SUCCESS — same reasoning as the</span>
+    <span class="c1"># SIF path above: a failed sandbox build must not leave a snapshot</span>
+    <span class="c1"># describing a build that never finished.</span>
+    <span class="n">shutil</span><span class="o">.</span><span class="n">copy2</span><span class="p">(</span><span class="n">resolved_def</span><span class="p">,</span> <span class="n">image_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.def"</span><span class="p">)</span>
+    <span class="n">hash_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">current_hash</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Build complete: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">output_path</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">output_path</span>
 
-    <span class="c1"># Top-level symlink for cross-layer ``From: ./&lt;name&gt;.sif`` lookups</span>
-    <span class="c1"># (and so existing tooling that points at &lt;containers&gt;/&lt;name&gt;.sif</span>
-    <span class="c1"># keeps working through the layout change).</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">sandbox</span><span class="p">:</span>
-        <span class="n">link</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.sif&quot;</span>
-        <span class="k">if</span> <span class="n">link</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span> <span class="ow">or</span> <span class="n">link</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="n">link</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
-        <span class="n">link</span><span class="o">.</span><span class="n">symlink_to</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.sif&quot;</span><span class="p">)</span>
 
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Build complete: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">output_path</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_publish_atomic</span><span class="p">(</span><span class="n">out_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">image_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ts</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Publish ``&lt;name&gt;-&lt;ts&gt;.sif`` via both stable symlinks, atomically.</span>
 
-    <span class="c1"># Auto-freeze lock files after a successful non-sandbox build</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">sandbox</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">._freeze</span><span class="w"> </span><span class="kn">import</span> <span class="n">freeze</span>
+<span class="sd">    Swaps the two live paths consumers depend on (temp symlink + os.replace,</span>
+<span class="sd">    via ``_store.atomic_symlink``) so a rebuild is published all-at-once and</span>
+<span class="sd">    a reader never sees a missing/partial link:</span>
 
-            <span class="n">freeze</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">output_dir</span><span class="o">=</span><span class="n">out_dir</span><span class="p">)</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Auto-freeze: lock files saved alongside SIF&quot;</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Auto-freeze failed (non-fatal): </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+<span class="sd">    - INNER  ``&lt;image_dir&gt;/&lt;name&gt;.sif -&gt; &lt;name&gt;-&lt;ts&gt;.sif``  (boot path)</span>
+<span class="sd">    - TOP    ``&lt;out_dir&gt;/&lt;name&gt;.sif   -&gt; &lt;name&gt;/&lt;name&gt;-&lt;ts&gt;.sif``  (From: ./x.sif)</span>
 
-    <span class="k">return</span> <span class="n">output_path</span></div>
+<span class="sd">    Delegates to ``_store.publish`` — the shared primitive the reproducible</span>
+<span class="sd">    round-trip publishes through too, so both build paths land the same</span>
+<span class="sd">    two links. ``image_dir`` is ``out_dir/name`` by construction and stays</span>
+<span class="sd">    in the signature for the existing callers/tests.</span>
 
+<span class="sd">    Returns the resolved real SIF (``&lt;image_dir&gt;/&lt;name&gt;-&lt;ts&gt;.sif``).</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_store</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">out_dir</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">ts</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_hash_file</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute SHA256 hash of a file.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Compute SHA256 hash of a file."""</span>
     <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
     <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
@@ -305,13 +553,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p></p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -322,7 +570,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

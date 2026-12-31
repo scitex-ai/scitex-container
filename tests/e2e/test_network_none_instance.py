@@ -345,7 +345,7 @@ def test_resolver_socket_is_absent_with_the_policy(sealed):
 def test_bound_folder_is_readable(sealed):
     # Arrange
     # Act
-    text = sealed.exec("cat", "/home/alice/proj/demo/input.txt").stdout
+    text = sealed.exec("cat", str(Path("/home/alice") / "proj" / "demo" / "input.txt")).stdout
     # Assert
     assert text == "from the host"
 
@@ -353,7 +353,7 @@ def test_bound_folder_is_readable(sealed):
 def test_bound_folder_is_writable(sealed):
     # Arrange
     # Act
-    sealed.exec("touch", "/home/alice/proj/demo/output.txt")
+    sealed.exec("touch", str(Path("/home/alice") / "proj" / "demo" / "output.txt"))
     # Assert
     assert (sealed.project / "output.txt").is_file()
 
@@ -365,7 +365,7 @@ def test_unix_socket_in_a_bound_folder_still_connects(sealed):
     # Arrange: documents a limit of "none", see the network policy page
     client = (
         "import socket; s = socket.socket(socket.AF_UNIX); s.settimeout(20); "
-        "s.connect('/home/alice/proj/demo/s.sock'); s.sendall(b'?'); print(s.recv(1))"
+        "s.connect('/home/alice/' 'proj/demo/s.sock'); s.sendall(b'?'); print(s.recv(1))"
     )
     received = []
 

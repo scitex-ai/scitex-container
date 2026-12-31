@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_container.apptainer._freeze &mdash; scitex-container 0.2.1 documentation</title>
+  <title>scitex_container.apptainer._freeze &mdash; scitex-container 0.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             scitex-container
           </a>
@@ -51,6 +52,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -80,24 +82,25 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_container.apptainer._freeze</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-02-25&quot;</span>
+<span class="c1"># Timestamp: "2026-02-25"</span>
 <span class="c1"># File: src/scitex_container/apptainer/_freeze.py</span>
-<span class="sd">&quot;&quot;&quot;Extract pinned versions from a built SIF for reproducibility.&quot;&quot;&quot;</span>
+<span class="sd">"""Extract pinned versions from a built SIF for reproducibility."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">slogging</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">detect_container_cmd</span>
 
-<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="freeze">
@@ -107,7 +110,7 @@
     <span class="n">sif_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">output_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Extract pinned versions from a built SIF.</span>
+<span class="w">    </span><span class="sd">"""Extract pinned versions from a built SIF.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -125,10 +128,10 @@
 <span class="sd">    ------</span>
 <span class="sd">    FileNotFoundError</span>
 <span class="sd">        If SIF file or container command not found.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">sif_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SIF not found: </span><span class="si">{</span><span class="n">sif_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SIF not found: </span><span class="si">{</span><span class="n">sif_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="n">cmd</span> <span class="o">=</span> <span class="n">detect_container_cmd</span><span class="p">()</span>
     <span class="n">out_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">output_dir</span> <span class="k">else</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">parent</span>
@@ -137,42 +140,42 @@
     <span class="n">lock_files</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="c1"># pip freeze</span>
-    <span class="n">pip_lock</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="s2">&quot;requirements-lock.txt&quot;</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Extracting pip freeze...&quot;</span><span class="p">)</span>
+    <span class="n">pip_lock</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="s2">"requirements-lock.txt"</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Extracting pip freeze..."</span><span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">&quot;exec&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="s2">&quot;pip&quot;</span><span class="p">,</span> <span class="s2">&quot;freeze&quot;</span><span class="p">],</span>
+        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"freeze"</span><span class="p">],</span>
         <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">pip_lock</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-        <span class="n">lock_files</span><span class="p">[</span><span class="s2">&quot;pip&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pip_lock</span>
+        <span class="n">lock_files</span><span class="p">[</span><span class="s2">"pip"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pip_lock</span>
 
     <span class="c1"># dpkg packages</span>
-    <span class="n">dpkg_lock</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="s2">&quot;dpkg-lock.txt&quot;</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Extracting dpkg packages...&quot;</span><span class="p">)</span>
+    <span class="n">dpkg_lock</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="s2">"dpkg-lock.txt"</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Extracting dpkg packages..."</span><span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">&quot;exec&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="s2">&quot;dpkg-query&quot;</span><span class="p">,</span> <span class="s2">&quot;-W&quot;</span><span class="p">,</span> <span class="s2">&quot;-f=$</span><span class="si">{Package}</span><span class="s2">=$</span><span class="si">{Version}</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">],</span>
+        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="s2">"dpkg-query"</span><span class="p">,</span> <span class="s2">"-W"</span><span class="p">,</span> <span class="s2">"-f=$</span><span class="si">{Package}</span><span class="s2">=$</span><span class="si">{Version}</span><span class="se">\n</span><span class="s2">"</span><span class="p">],</span>
         <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">dpkg_lock</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-        <span class="n">lock_files</span><span class="p">[</span><span class="s2">&quot;dpkg&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dpkg_lock</span>
+        <span class="n">lock_files</span><span class="p">[</span><span class="s2">"dpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dpkg_lock</span>
 
     <span class="c1"># npm global packages</span>
-    <span class="n">node_lock</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="s2">&quot;node-lock.txt&quot;</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Extracting npm packages...&quot;</span><span class="p">)</span>
+    <span class="n">node_lock</span> <span class="o">=</span> <span class="n">out_dir</span> <span class="o">/</span> <span class="s2">"node-lock.txt"</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Extracting npm packages..."</span><span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">&quot;exec&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="s2">&quot;npm&quot;</span><span class="p">,</span> <span class="s2">&quot;list&quot;</span><span class="p">,</span> <span class="s2">&quot;-g&quot;</span><span class="p">,</span> <span class="s2">&quot;--depth=0&quot;</span><span class="p">,</span> <span class="s2">&quot;--json&quot;</span><span class="p">],</span>
+        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="s2">"npm"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"--depth=0"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
         <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">node_lock</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-        <span class="n">lock_files</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">node_lock</span>
+        <span class="n">lock_files</span><span class="p">[</span><span class="s2">"node"</span><span class="p">]</span> <span class="o">=</span> <span class="n">node_lock</span>
 
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Freeze complete: </span><span class="si">%d</span><span class="s2"> lock files&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lock_files</span><span class="p">))</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Freeze complete: </span><span class="si">%d</span><span class="s2"> lock files"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lock_files</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">lock_files</span></div>
 
 
@@ -187,13 +190,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p></p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -204,7 +207,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

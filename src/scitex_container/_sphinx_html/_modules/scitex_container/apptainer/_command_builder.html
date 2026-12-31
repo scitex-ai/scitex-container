@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_container.apptainer._command_builder &mdash; scitex-container 0.2.1 documentation</title>
+  <title>scitex_container.apptainer._command_builder &mdash; scitex-container 0.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             scitex-container
           </a>
@@ -51,6 +52,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -80,40 +82,47 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_container.apptainer._command_builder</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-02-25&quot;</span>
+<span class="c1"># Timestamp: "2026-02-25"</span>
 <span class="c1"># File: src/scitex_container/apptainer/_command_builder.py</span>
-<span class="sd">&quot;&quot;&quot;Build apptainer exec arguments for terminal sessions.</span>
+<span class="sd">"""Build apptainer exec arguments for terminal sessions.</span>
 
 <span class="sd">All configuration is passed as explicit function parameters so this module</span>
 <span class="sd">has no dependency on Django settings or any project-specific config files.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
 
-<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">slogging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container.apptainer._gpu</span><span class="w"> </span><span class="kn">import</span> <span class="n">gpu_flags</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container.apptainer._network</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_none_start_script</span><span class="p">,</span> <span class="n">network_flags</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container.apptainer._shell_command</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_build_shell_command</span><span class="p">,</span>
+    <span class="n">build_shell_in_allocation_command</span> <span class="k">as</span> <span class="n">build_shell_in_allocation_command</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="c1"># TeX Live binary names to bind-mount from the host prefix</span>
 <span class="n">_TEXLIVE_BINS</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;pdflatex&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;bibtex&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;latexmk&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;latexdiff&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;kpsewhich&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;makeindex&quot;</span><span class="p">,</span>
+    <span class="s2">"pdflatex"</span><span class="p">,</span>
+    <span class="s2">"bibtex"</span><span class="p">,</span>
+    <span class="s2">"latexmk"</span><span class="p">,</span>
+    <span class="s2">"latexdiff"</span><span class="p">,</span>
+    <span class="s2">"kpsewhich"</span><span class="p">,</span>
+    <span class="s2">"makeindex"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1"># TeX Live share directories to bind-mount from the host prefix</span>
 <span class="n">_TEXLIVE_SHARE_DIRS</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;texlive&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;texmf-dist&quot;</span><span class="p">,</span>
+    <span class="s2">"texlive"</span><span class="p">,</span>
+    <span class="s2">"texmf-dist"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
@@ -121,7 +130,7 @@
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.build_dev_pythonpath">[docs]</a>
 <span class="nd">@supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">build_dev_pythonpath</span><span class="p">(</span><span class="n">dev_repos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a PYTHONPATH string that prepends ``/opt/dev/{name}/src`` for each dev repo.</span>
+<span class="w">    </span><span class="sd">"""Build a PYTHONPATH string that prepends ``/opt/dev/{name}/src`` for each dev repo.</span>
 
 <span class="sd">    Packages in dev repos are assumed to follow the src-layout convention</span>
 <span class="sd">    (i.e. ``repo_root/src/&lt;package&gt;``), so we add ``/opt/dev/{name}/src``.</span>
@@ -135,11 +144,11 @@
 <span class="sd">    -------</span>
 <span class="sd">    str</span>
 <span class="sd">        Colon-separated PYTHONPATH string, or empty string if no repos.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">dev_repos</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;&quot;</span>
-    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;/opt/dev/</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">/src&quot;</span> <span class="k">for</span> <span class="n">repo</span> <span class="ow">in</span> <span class="n">dev_repos</span><span class="p">]</span>
-    <span class="k">return</span> <span class="s2">&quot;:&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"/opt/dev/</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">/src"</span> <span class="k">for</span> <span class="n">repo</span> <span class="ow">in</span> <span class="n">dev_repos</span><span class="p">]</span>
+    <span class="k">return</span> <span class="s2">":"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span></div>
 
 
 
@@ -148,9 +157,9 @@
 <span class="nd">@supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">build_host_mount_binds</span><span class="p">(</span>
     <span class="n">host_mounts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build ``--bind`` argument pairs for host package mounts.</span>
+<span class="w">    </span><span class="sd">"""Build ``--bind`` argument pairs for host package mounts.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -166,30 +175,30 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    list[str]</span>
-<span class="sd">        Flat list of alternating ``&quot;--bind&quot;`` / ``&quot;&lt;spec&gt;&quot;`` strings</span>
+<span class="sd">        Flat list of alternating ``"--bind"`` / ``"&lt;spec&gt;"`` strings</span>
 <span class="sd">        ready to be inserted into the apptainer argv list.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">bind_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">for</span> <span class="n">mount</span> <span class="ow">in</span> <span class="n">host_mounts</span> <span class="ow">or</span> <span class="p">[]:</span>
-        <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">mount</span><span class="p">[</span><span class="s1">&#39;host_path&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mount</span><span class="p">[</span><span class="s1">&#39;container_path&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mount</span><span class="p">[</span><span class="s1">&#39;mode&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
-        <span class="n">bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--bind&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Host mount: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mount</span><span class="p">[</span><span class="s1">'host_path'</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mount</span><span class="p">[</span><span class="s1">'container_path'</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mount</span><span class="p">[</span><span class="s1">'mode'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--bind"</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Host mount: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">texlive_prefix</span><span class="p">:</span>
-        <span class="n">prefix</span> <span class="o">=</span> <span class="n">texlive_prefix</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
+        <span class="n">prefix</span> <span class="o">=</span> <span class="n">texlive_prefix</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">share_dir</span> <span class="ow">in</span> <span class="n">_TEXLIVE_SHARE_DIRS</span><span class="p">:</span>
-            <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">/share/</span><span class="si">{</span><span class="n">share_dir</span><span class="si">}</span><span class="s2">&quot;</span>
-            <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:ro&quot;</span>
-            <span class="n">bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--bind&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;TeX Live share mount: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">/share/</span><span class="si">{</span><span class="n">share_dir</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:ro"</span>
+            <span class="n">bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--bind"</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"TeX Live share mount: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">binary</span> <span class="ow">in</span> <span class="n">_TEXLIVE_BINS</span><span class="p">:</span>
-            <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">/bin/</span><span class="si">{</span><span class="n">binary</span><span class="si">}</span><span class="s2">&quot;</span>
-            <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:ro&quot;</span>
-            <span class="n">bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--bind&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;TeX Live bin mount: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">/bin/</span><span class="si">{</span><span class="n">binary</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">:ro"</span>
+            <span class="n">bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--bind"</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"TeX Live bin mount: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">bind_args</span></div>
 
@@ -206,16 +215,22 @@
     <span class="n">project_slug</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">dev_repos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">host_mounts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">overlay_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">fakeroot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">network</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"host"</span><span class="p">,</span>
+    <span class="n">gpu</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the ``apptainer exec`` argument list.</span>
+<span class="w">    </span><span class="sd">"""Build the ``apptainer exec`` argument list.</span>
 
 <span class="sd">    Handles:</span>
 
 <span class="sd">    - Sandbox vs SIF detection. Both use ``--writable-tmpfs`` for user</span>
-<span class="sd">      sessions so each user gets a clean per-session tmpfs overlay.</span>
+<span class="sd">      sessions so each user gets a clean per-session tmpfs overlay. When</span>
+<span class="sd">      ``overlay_path`` is set, that persistent overlay replaces the</span>
+<span class="sd">      ephemeral tmpfs write layer.</span>
 <span class="sd">    - For SIF images, ``--containall`` is added to prevent host mounts</span>
-<span class="sd">      leaking in.</span>
+<span class="sd">      leaking in. ``--fakeroot`` (when requested) precedes it.</span>
 <span class="sd">    - Dev repo bind mounts.</span>
 <span class="sd">    - PYTHONPATH injection for dev repos (src-layout).</span>
 <span class="sd">    - Host package bind mounts (TeX Live, etc.).</span>
@@ -228,31 +243,45 @@
 <span class="sd">    username : str</span>
 <span class="sd">        Username for the session (used for home dir and env vars).</span>
 <span class="sd">    host_user_dir : Path</span>
-<span class="sd">        Host path to the user&#39;s home directory.</span>
+<span class="sd">        Host path to the user's home directory.</span>
 <span class="sd">    host_project_dir : Path</span>
 <span class="sd">        Host path to the project directory.</span>
 <span class="sd">    project_slug : str</span>
-<span class="sd">        Project identifier (e.g. &quot;my-project&quot;).</span>
+<span class="sd">        Project identifier (e.g. "my-project").</span>
 <span class="sd">    dev_repos : list[dict], optional</span>
 <span class="sd">        Dev repo dicts with ``name`` and ``host_path`` keys.</span>
 <span class="sd">    host_mounts : list[dict], optional</span>
 <span class="sd">        Generic host mount dicts with ``host_path``, ``container_path``, ``mode``.</span>
 <span class="sd">    texlive_prefix : str</span>
 <span class="sd">        Host prefix for TeX Live (e.g. ``/usr``).</span>
+<span class="sd">    overlay_path : str | Path | None</span>
+<span class="sd">        Persistent per-user overlay image. When set, emits</span>
+<span class="sd">        ``--overlay &lt;path&gt;`` in place of ``--writable-tmpfs``.</span>
+<span class="sd">    fakeroot : bool</span>
+<span class="sd">        When ``True``, insert ``--fakeroot`` right after ``exec``</span>
+<span class="sd">        (before ``--containall``).</span>
+<span class="sd">    network : str</span>
+<span class="sd">        ``"host"`` (default) or ``"none"``, which adds ``--net --network none</span>
+<span class="sd">        --dns 127.0.0.1``; other values raise ``ValueError``. The flags are</span>
+<span class="sd">        NOT checked in the container; only the instance start script does that.</span>
+<span class="sd">    gpu : bool</span>
+<span class="sd">        ``True`` gives the container the host's NVIDIA GPUs (``--nv``). With</span>
+<span class="sd">        ``False`` (default) it gets none, whatever the caller's environment</span>
+<span class="sd">        says (``APPTAINER_NV=1``). Independent of ``network``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    list[str]</span>
-<span class="sd">        Flat list starting with ``[&quot;apptainer&quot;, &quot;exec&quot;, ...]``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        Flat list starting with ``["apptainer", "exec", ...]``.</span>
+<span class="sd">    """</span>
     <span class="n">dev_repos</span> <span class="o">=</span> <span class="n">dev_repos</span> <span class="ow">or</span> <span class="p">[]</span>
 
     <span class="c1"># Dev repo bind mounts</span>
     <span class="n">dev_bind_args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">repo</span> <span class="ow">in</span> <span class="n">dev_repos</span><span class="p">:</span>
-        <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">&#39;host_path&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">:/opt/dev/</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">:ro&quot;</span>
-        <span class="n">dev_bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--bind&quot;</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Dev mode: mounting </span><span class="si">%s</span><span class="s2"> from </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">repo</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">repo</span><span class="p">[</span><span class="s2">&quot;host_path&quot;</span><span class="p">])</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">'host_path'</span><span class="p">]</span><span class="si">}</span><span class="s2">:/opt/dev/</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">:ro"</span>
+        <span class="n">dev_bind_args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--bind"</span><span class="p">,</span> <span class="n">spec</span><span class="p">]</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Dev mode: mounting </span><span class="si">%s</span><span class="s2"> from </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">repo</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="n">repo</span><span class="p">[</span><span class="s2">"host_path"</span><span class="p">])</span>
 
     <span class="n">dev_pythonpath</span> <span class="o">=</span> <span class="n">build_dev_pythonpath</span><span class="p">(</span><span class="n">dev_repos</span><span class="p">)</span>
     <span class="n">host_mount_binds</span> <span class="o">=</span> <span class="n">build_host_mount_binds</span><span class="p">(</span>
@@ -260,47 +289,59 @@
         <span class="n">texlive_prefix</span><span class="o">=</span><span class="n">texlive_prefix</span><span class="p">,</span>
     <span class="p">)</span>
 
-    <span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;apptainer&quot;</span><span class="p">,</span> <span class="s2">&quot;exec&quot;</span><span class="p">]</span>
+    <span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"apptainer"</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">]</span>
+
+    <span class="c1"># --fakeroot (when requested) must precede --containall</span>
+    <span class="c1"># (validated ordering on the NAS).</span>
+    <span class="k">if</span> <span class="n">fakeroot</span><span class="p">:</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--fakeroot"</span><span class="p">)</span>
 
     <span class="c1"># Always isolate — both SIF and sandbox need --containall</span>
     <span class="c1"># to prevent host filesystem leakage and ensure user isolation</span>
-    <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;--containall&quot;</span><span class="p">)</span>
+    <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--containall"</span><span class="p">)</span>
+
+    <span class="c1"># A persistent per-user overlay replaces the ephemeral tmpfs layer.</span>
+    <span class="n">write_layer</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">[</span><span class="s2">"--overlay"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">overlay_path</span><span class="p">)]</span> <span class="k">if</span> <span class="n">overlay_path</span> <span class="k">else</span> <span class="p">[</span><span class="s2">"--writable-tmpfs"</span><span class="p">]</span>
+    <span class="p">)</span>
 
     <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span>
-        <span class="s2">&quot;--cleanenv&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--writable-tmpfs&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--hostname&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;scitex-cloud&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;TERM=xterm-256color&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;SCITEX_CLOUD=true&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;SCITEX_PROJECT=</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;SCITEX_USER=</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;USER=</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;LOGNAME=</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;SHELL=/bin/bash&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--env&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin&quot;</span><span class="p">,</span>
+        <span class="s2">"--cleanenv"</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">write_layer</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">network_flags</span><span class="p">(</span><span class="n">network</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">gpu_flags</span><span class="p">(</span><span class="n">gpu</span><span class="p">),</span>
+        <span class="s2">"--hostname"</span><span class="p">,</span>
+        <span class="s2">"scitex-cloud"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="s2">"TERM=xterm-256color"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="s2">"SCITEX_CLOUD=true"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"SCITEX_PROJECT=</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"SCITEX_USER=</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"USER=</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"LOGNAME=</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="s2">"SHELL=/bin/bash"</span><span class="p">,</span>
+        <span class="s2">"--env"</span><span class="p">,</span>
+        <span class="s2">"PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"</span><span class="p">,</span>
     <span class="p">]</span>
 
     <span class="k">if</span> <span class="n">dev_pythonpath</span><span class="p">:</span>
-        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;--env&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;PYTHONPATH=</span><span class="si">{</span><span class="n">dev_pythonpath</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span>
+        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--env"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"PYTHONPATH=</span><span class="si">{</span><span class="n">dev_pythonpath</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
 
     <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span>
-        <span class="s2">&quot;--home&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">host_user_dir</span><span class="si">}</span><span class="s2">:/home/</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--bind&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">host_project_dir</span><span class="si">}</span><span class="s2">:/home/</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">/proj/</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">:rw&quot;</span><span class="p">,</span>
+        <span class="s2">"--home"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host_user_dir</span><span class="si">}</span><span class="s2">:/home/</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"--bind"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host_project_dir</span><span class="si">}</span><span class="s2">:/home/</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">/proj/</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">:rw"</span><span class="p">,</span>
         <span class="o">*</span><span class="n">dev_bind_args</span><span class="p">,</span>
         <span class="o">*</span><span class="n">host_mount_binds</span><span class="p">,</span>
-        <span class="s2">&quot;--pwd&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;/home/</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">/proj/</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="s2">"--pwd"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"/home/</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">/proj/</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="n">container_path</span><span class="p">,</span>
     <span class="p">]</span>
 
@@ -320,9 +361,13 @@
     <span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">dev_repos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">host_mounts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">overlay_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">fakeroot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">network</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"host"</span><span class="p">,</span>
+    <span class="n">gpu</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a bash script that starts an apptainer instance and keeps it alive.</span>
+<span class="w">    </span><span class="sd">"""Build a bash script that starts an apptainer instance and keeps it alive.</span>
 
 <span class="sd">    This script is designed to be submitted via ``sbatch``. It:</span>
 
@@ -338,7 +383,7 @@
 <span class="sd">    username : str</span>
 <span class="sd">        Username for the session.</span>
 <span class="sd">    host_user_dir : Path</span>
-<span class="sd">        Host path to the user&#39;s home directory.</span>
+<span class="sd">        Host path to the user's home directory.</span>
 <span class="sd">    host_project_dir : Path</span>
 <span class="sd">        Host path to the project directory.</span>
 <span class="sd">    project_slug : str</span>
@@ -351,13 +396,24 @@
 <span class="sd">        Generic host mount dicts.</span>
 <span class="sd">    texlive_prefix : str</span>
 <span class="sd">        Host prefix for TeX Live.</span>
+<span class="sd">    overlay_path : str | Path | None</span>
+<span class="sd">        Passed through to ``build_exec_args`` (``--overlay &lt;path&gt;``).</span>
+<span class="sd">    fakeroot : bool</span>
+<span class="sd">        Passed through to ``build_exec_args`` (``--fakeroot``).</span>
+<span class="sd">    network : str</span>
+<span class="sd">        Passed through to ``build_exec_args``. With ``"none"`` the script</span>
+<span class="sd">        checks the network from inside the started instance; unless that</span>
+<span class="sd">        passes it prints one ``INSTANCE_FAILED: ...`` line, stops the</span>
+<span class="sd">        instance and exits non-zero, without printing ``INSTANCE_READY``.</span>
+<span class="sd">    gpu : bool</span>
+<span class="sd">        Passed through to ``build_exec_args``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    str</span>
 <span class="sd">        Complete bash script content.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="c1"># Reuse build_exec_args logic but extract only the flags (skip &quot;apptainer exec&quot;)</span>
+<span class="sd">    """</span>
+    <span class="c1"># Reuse build_exec_args logic but extract only the flags (skip "apptainer exec")</span>
     <span class="n">exec_args</span> <span class="o">=</span> <span class="n">build_exec_args</span><span class="p">(</span>
         <span class="n">container_path</span><span class="o">=</span><span class="n">container_path</span><span class="p">,</span>
         <span class="n">username</span><span class="o">=</span><span class="n">username</span><span class="p">,</span>
@@ -367,42 +423,50 @@
         <span class="n">dev_repos</span><span class="o">=</span><span class="n">dev_repos</span><span class="p">,</span>
         <span class="n">host_mounts</span><span class="o">=</span><span class="n">host_mounts</span><span class="p">,</span>
         <span class="n">texlive_prefix</span><span class="o">=</span><span class="n">texlive_prefix</span><span class="p">,</span>
+        <span class="n">overlay_path</span><span class="o">=</span><span class="n">overlay_path</span><span class="p">,</span>
+        <span class="n">fakeroot</span><span class="o">=</span><span class="n">fakeroot</span><span class="p">,</span>
+        <span class="n">network</span><span class="o">=</span><span class="n">network</span><span class="p">,</span>
+        <span class="n">gpu</span><span class="o">=</span><span class="n">gpu</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="c1"># exec_args = [&quot;apptainer&quot;, &quot;exec&quot;, &quot;--containall&quot;, ..., container_path]</span>
-    <span class="c1"># For instance start, we need the flags between &quot;exec&quot; and container_path,</span>
-    <span class="c1"># then replace &quot;exec&quot; with &quot;instance start&quot; and append instance_name.</span>
+    <span class="c1"># exec_args = ["apptainer", "exec", "--containall", ..., container_path]</span>
+    <span class="c1"># For instance start, we need the flags between "exec" and container_path,</span>
+    <span class="c1"># then replace "exec" with "instance start" and append instance_name.</span>
     <span class="c1"># The container_path is the last element.</span>
-    <span class="n">flags</span> <span class="o">=</span> <span class="n">exec_args</span><span class="p">[</span><span class="mi">2</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># Skip &quot;apptainer&quot;, &quot;exec&quot;, and final container_path</span>
+    <span class="n">flags</span> <span class="o">=</span> <span class="n">exec_args</span><span class="p">[</span><span class="mi">2</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># Skip "apptainer", "exec", and final container_path</span>
     <span class="c1"># --pwd is exec/run-only; strip it and its value for instance start</span>
     <span class="n">flags</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">f</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">flags</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">f</span> <span class="o">!=</span> <span class="s2">&quot;--pwd&quot;</span> <span class="ow">and</span> <span class="p">(</span><span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">flags</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;--pwd&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">f</span> <span class="o">!=</span> <span class="s2">"--pwd"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">flags</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"--pwd"</span><span class="p">)</span>
     <span class="p">]</span>
+    <span class="k">if</span> <span class="n">network</span> <span class="o">==</span> <span class="s2">"none"</span><span class="p">:</span>
+        <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">instance_name</span><span class="si">}</span><span class="s2">, User: </span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">, Project: </span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="n">build_none_start_script</span><span class="p">(</span><span class="n">flags</span><span class="p">,</span> <span class="n">container_path</span><span class="p">,</span> <span class="n">instance_name</span><span class="p">,</span> <span class="n">title</span><span class="p">)</span>
+
     <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 
-    <span class="n">flags_str</span> <span class="o">=</span> <span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">)</span>
+    <span class="n">flags_str</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">)</span>
     <span class="n">container_quoted</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">container_path</span><span class="p">)</span>
     <span class="n">instance_quoted</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">instance_name</span><span class="p">)</span>
 
-    <span class="n">script</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;#!/bin/bash</span>
+    <span class="n">script</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"""#!/bin/bash</span>
 <span class="s2"># Auto-generated by scitex-container for shared allocation</span>
 <span class="s2"># Instance: </span><span class="si">{</span><span class="n">instance_name</span><span class="si">}</span><span class="s2">, User: </span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">, Project: </span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span>
 <span class="s2">set -e</span>
 
 <span class="s2">apptainer instance start </span><span class="si">{</span><span class="n">flags_str</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">container_quoted</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">instance_quoted</span><span class="si">}</span>
 <span class="s2">if [ $? -ne 0 ]; then</span>
-<span class="s2">    echo &quot;INSTANCE_FAILED&quot;</span>
+<span class="s2">    echo "INSTANCE_FAILED"</span>
 <span class="s2">    exit 1</span>
 <span class="s2">fi</span>
-<span class="s2">echo &quot;INSTANCE_READY&quot;</span>
+<span class="s2">echo "INSTANCE_READY"</span>
 
 <span class="s2"># Keep allocation alive while instance is running</span>
 <span class="s2">while apptainer instance list 2&gt;/dev/null | grep -q </span><span class="si">{</span><span class="n">instance_quoted</span><span class="si">}</span><span class="s2">; do</span>
 <span class="s2">    sleep 10</span>
 <span class="s2">done</span>
-<span class="s2">echo &quot;INSTANCE_STOPPED&quot;</span>
-<span class="s2">&quot;&quot;&quot;</span>
+<span class="s2">echo "INSTANCE_STOPPED"</span>
+<span class="s2">"""</span>
     <span class="k">return</span> <span class="n">script</span></div>
 
 
@@ -413,14 +477,14 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">build_sbatch_command</span><span class="p">(</span>
     <span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">script_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">slurm_partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;compute&quot;</span><span class="p">,</span>
-    <span class="n">slurm_time_limit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;8:00:00&quot;</span><span class="p">,</span>
+    <span class="n">slurm_partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"compute"</span><span class="p">,</span>
+    <span class="n">slurm_time_limit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"8:00:00"</span><span class="p">,</span>
     <span class="n">slurm_cpus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
     <span class="n">slurm_memory_gb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
-    <span class="n">username</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
-    <span class="n">project_slug</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="n">username</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">project_slug</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build ``sbatch`` command to submit an allocation script.</span>
+<span class="w">    </span><span class="sd">"""Build ``sbatch`` command to submit an allocation script.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -431,7 +495,7 @@
 <span class="sd">    slurm_partition : str</span>
 <span class="sd">        SLURM partition name.</span>
 <span class="sd">    slurm_time_limit : str</span>
-<span class="sd">        SLURM time limit (e.g. &quot;8:00:00&quot;).</span>
+<span class="sd">        SLURM time limit (e.g. "8:00:00").</span>
 <span class="sd">    slurm_cpus : int</span>
 <span class="sd">        Number of CPUs per task.</span>
 <span class="sd">    slurm_memory_gb : int</span>
@@ -445,82 +509,20 @@
 <span class="sd">    -------</span>
 <span class="sd">    list[str]</span>
 <span class="sd">        Command list ready for ``subprocess.run()``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">job_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;scitex_</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">username</span> <span class="k">else</span> <span class="n">instance_name</span>
+<span class="sd">    """</span>
+    <span class="n">job_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"scitex_</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">project_slug</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">username</span> <span class="k">else</span> <span class="n">instance_name</span>
     <span class="k">return</span> <span class="p">[</span>
-        <span class="s2">&quot;sbatch&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--parsable&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--partition=</span><span class="si">{</span><span class="n">slurm_partition</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--time=</span><span class="si">{</span><span class="n">slurm_time_limit</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--cpus-per-task=</span><span class="si">{</span><span class="n">slurm_cpus</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--mem=</span><span class="si">{</span><span class="n">slurm_memory_gb</span><span class="si">}</span><span class="s2">G&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--job-name=</span><span class="si">{</span><span class="n">job_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--output=/dev/null&quot;</span><span class="p">,</span>
+        <span class="s2">"sbatch"</span><span class="p">,</span>
+        <span class="s2">"--parsable"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--partition=</span><span class="si">{</span><span class="n">slurm_partition</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--time=</span><span class="si">{</span><span class="n">slurm_time_limit</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--cpus-per-task=</span><span class="si">{</span><span class="n">slurm_cpus</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--mem=</span><span class="si">{</span><span class="n">slurm_memory_gb</span><span class="si">}</span><span class="s2">G"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--job-name=</span><span class="si">{</span><span class="n">job_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"--output=/dev/null"</span><span class="p">,</span>
         <span class="n">script_path</span><span class="p">,</span>
     <span class="p">]</span></div>
 
-
-
-<div class="viewcode-block" id="build_shell_in_allocation_command">
-<a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.build_shell_in_allocation_command">[docs]</a>
-<span class="nd">@supports_return_as</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">build_shell_in_allocation_command</span><span class="p">(</span>
-    <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">instance_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">username</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build ``srun --overlap`` command to attach a shell inside an existing allocation.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    job_id : str</span>
-<span class="sd">        SLURM job ID of the running allocation.</span>
-<span class="sd">    instance_name : str</span>
-<span class="sd">        Name of the apptainer instance to exec into.</span>
-<span class="sd">    username : str</span>
-<span class="sd">        Username for the shell session (used for user identity setup).</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    list[str]</span>
-<span class="sd">        Command list ready for ``os.execvpe`` or ``pty.fork``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="p">[</span>
-        <span class="s2">&quot;srun&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--pty&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--overlap&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--jobid=</span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;apptainer&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;exec&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;instance://</span><span class="si">{</span><span class="n">instance_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="o">*</span><span class="n">_build_shell_command</span><span class="p">(</span><span class="n">username</span><span class="p">),</span>
-    <span class="p">]</span></div>
-
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_build_shell_command</span><span class="p">(</span><span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build shell entry command: fix user identity, cd to project dir, start bash.&quot;&quot;&quot;</span>
-    <span class="n">setup_script</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="c1"># Fix user identity when running as root inside container</span>
-        <span class="s1">&#39;if [ &quot;$(id -u)&quot; = &quot;0&quot; ] &amp;&amp; [ -n &quot;$USER&quot; ] &amp;&amp; [ &quot;$USER&quot; != &quot;root&quot; ]; then &#39;</span>
-        <span class="s1">&#39;  sed -i &quot;s|^root:[^:]*:0:0:[^:]*:[^:]*:|$USER:x:0:0:$USER:/home/$USER:|&quot; /etc/passwd 2&gt;/dev/null; &#39;</span>
-        <span class="s2">&quot;fi; &quot;</span>
-        <span class="c1"># Ensure HOME points to the user&#39;s home directory.</span>
-        <span class="c1"># apptainer exec instance:// inherits env from the calling process,</span>
-        <span class="c1"># which may have HOME set to the broker/Django process&#39;s home dir</span>
-        <span class="c1"># rather than the container user&#39;s home. Without this, bash -l</span>
-        <span class="c1"># looks for .bash_profile in the wrong directory and PS1 is never set.</span>
-        <span class="s1">&#39;if [ -n &quot;$USER&quot; ]; then export HOME=&quot;/home/$USER&quot;; fi; &#39;</span>
-        <span class="c1"># cd to project dir (SCITEX_PROJECT is set by build_exec_args)</span>
-        <span class="s1">&#39;if [ -n &quot;$SCITEX_PROJECT&quot; ] &amp;&amp; [ -n &quot;$USER&quot; ]; then &#39;</span>
-        <span class="s1">&#39;  _proj=&quot;/home/$USER/proj/$SCITEX_PROJECT&quot;; &#39;</span>
-        <span class="s1">&#39;  if [ -d &quot;$_proj&quot; ]; then cd &quot;$_proj&quot;; &#39;</span>
-        <span class="s1">&#39;  else echo &quot;⚠ Project directory $_proj not found — project may have changed on SciTeX Cloud&quot;; &#39;</span>
-        <span class="s2">&quot;  fi; &quot;</span>
-        <span class="s2">&quot;fi; &quot;</span>
-        <span class="s2">&quot;exec /bin/bash -l&quot;</span>
-    <span class="p">)</span>
-    <span class="k">return</span> <span class="p">[</span><span class="s2">&quot;/bin/bash&quot;</span><span class="p">,</span> <span class="s2">&quot;-c&quot;</span><span class="p">,</span> <span class="n">setup_script</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="build_srun_command">
@@ -534,14 +536,18 @@
     <span class="n">project_slug</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">dev_repos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">host_mounts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
-    <span class="n">slurm_partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;compute&quot;</span><span class="p">,</span>
-    <span class="n">slurm_time_limit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;8:00:00&quot;</span><span class="p">,</span>
+    <span class="n">texlive_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">overlay_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">fakeroot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">slurm_partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"compute"</span><span class="p">,</span>
+    <span class="n">slurm_time_limit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"8:00:00"</span><span class="p">,</span>
     <span class="n">slurm_cpus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span><span class="p">,</span>
     <span class="n">slurm_memory_gb</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
-    <span class="n">screen_session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;scitex-0&quot;</span><span class="p">,</span>  <span class="c1"># Deprecated: kept for API compat, ignored</span>
+    <span class="n">screen_session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"scitex-0"</span><span class="p">,</span>  <span class="c1"># Deprecated: kept for API compat, ignored</span>
+    <span class="n">network</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"host"</span><span class="p">,</span>
+    <span class="n">gpu</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the complete ``srun`` + ``apptainer`` command list.</span>
+<span class="w">    </span><span class="sd">"""Build the complete ``srun`` + ``apptainer`` command list.</span>
 
 <span class="sd">    Combines the SLURM resource flags with the apptainer exec arguments</span>
 <span class="sd">    produced by ``build_exec_args()``, launching a login bash shell directly</span>
@@ -554,7 +560,7 @@
 <span class="sd">    username : str</span>
 <span class="sd">        Username for the session.</span>
 <span class="sd">    host_user_dir : Path</span>
-<span class="sd">        Host path to the user&#39;s home directory.</span>
+<span class="sd">        Host path to the user's home directory.</span>
 <span class="sd">    host_project_dir : Path</span>
 <span class="sd">        Host path to the project directory.</span>
 <span class="sd">    project_slug : str</span>
@@ -565,22 +571,30 @@
 <span class="sd">        Generic host mount dicts.</span>
 <span class="sd">    texlive_prefix : str</span>
 <span class="sd">        Host prefix for TeX Live.</span>
+<span class="sd">    overlay_path : str | Path | None</span>
+<span class="sd">        Passed through to ``build_exec_args`` (``--overlay &lt;path&gt;``).</span>
+<span class="sd">    fakeroot : bool</span>
+<span class="sd">        Passed through to ``build_exec_args`` (``--fakeroot``).</span>
 <span class="sd">    slurm_partition : str</span>
 <span class="sd">        SLURM partition name.</span>
 <span class="sd">    slurm_time_limit : str</span>
-<span class="sd">        SLURM time limit (e.g. &quot;8:00:00&quot;).</span>
+<span class="sd">        SLURM time limit (e.g. "8:00:00").</span>
 <span class="sd">    slurm_cpus : int</span>
 <span class="sd">        Number of CPUs per task.</span>
 <span class="sd">    slurm_memory_gb : int</span>
 <span class="sd">        Memory in GB.</span>
 <span class="sd">    screen_session : str</span>
 <span class="sd">        Deprecated — ignored. Kept for backward compatibility.</span>
+<span class="sd">    network : str</span>
+<span class="sd">        Passed through to ``build_exec_args``; the flags are NOT checked.</span>
+<span class="sd">    gpu : bool</span>
+<span class="sd">        Passed through to ``build_exec_args``. It does not ask SLURM for a GPU.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    list[str]</span>
 <span class="sd">        Flat list ready to be passed to ``os.execvpe`` or ``subprocess.Popen``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">apptainer_args</span> <span class="o">=</span> <span class="n">build_exec_args</span><span class="p">(</span>
         <span class="n">container_path</span><span class="o">=</span><span class="n">container_path</span><span class="p">,</span>
         <span class="n">username</span><span class="o">=</span><span class="n">username</span><span class="p">,</span>
@@ -590,17 +604,21 @@
         <span class="n">dev_repos</span><span class="o">=</span><span class="n">dev_repos</span><span class="p">,</span>
         <span class="n">host_mounts</span><span class="o">=</span><span class="n">host_mounts</span><span class="p">,</span>
         <span class="n">texlive_prefix</span><span class="o">=</span><span class="n">texlive_prefix</span><span class="p">,</span>
+        <span class="n">overlay_path</span><span class="o">=</span><span class="n">overlay_path</span><span class="p">,</span>
+        <span class="n">fakeroot</span><span class="o">=</span><span class="n">fakeroot</span><span class="p">,</span>
+        <span class="n">network</span><span class="o">=</span><span class="n">network</span><span class="p">,</span>
+        <span class="n">gpu</span><span class="o">=</span><span class="n">gpu</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="s2">&quot;srun&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--pty&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;--chdir=/tmp&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--partition=</span><span class="si">{</span><span class="n">slurm_partition</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--time=</span><span class="si">{</span><span class="n">slurm_time_limit</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--cpus-per-task=</span><span class="si">{</span><span class="n">slurm_cpus</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--mem=</span><span class="si">{</span><span class="n">slurm_memory_gb</span><span class="si">}</span><span class="s2">G&quot;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;--job-name=terminal_</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="s2">"srun"</span><span class="p">,</span>
+        <span class="s2">"--pty"</span><span class="p">,</span>
+        <span class="s2">"--chdir=/tmp"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--partition=</span><span class="si">{</span><span class="n">slurm_partition</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--time=</span><span class="si">{</span><span class="n">slurm_time_limit</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--cpus-per-task=</span><span class="si">{</span><span class="n">slurm_cpus</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--mem=</span><span class="si">{</span><span class="n">slurm_memory_gb</span><span class="si">}</span><span class="s2">G"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"--job-name=terminal_</span><span class="si">{</span><span class="n">username</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="o">*</span><span class="n">apptainer_args</span><span class="p">,</span>
         <span class="o">*</span><span class="n">_build_shell_command</span><span class="p">(</span><span class="n">username</span><span class="p">),</span>
     <span class="p">]</span>
@@ -619,13 +637,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p></p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -636,7 +654,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Timestamp: "2026-03-14"
 # File: examples/04_mcp_tools.sh
-# Author: ywatanabe
 #
 # Inspect the scitex-container MCP (Model Context Protocol) integration.
 #

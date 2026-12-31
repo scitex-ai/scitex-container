@@ -10,7 +10,7 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
 authors = [
-    { name = "Yusuke Watanabe", email = "ywatanabe@scitex.ai" },
+    { name = "SciTeX" },
 ]
 keywords = ["scitex", "apptainer", "singularity", "docker", "container", "sandbox", "mcp"]
 
@@ -57,9 +57,18 @@ scitex-container = "scitex_container"
 scitex-container = "scitex_container"
 
 [project.urls]
-Homepage = "https://github.com/ywatanabe1989/scitex-container"
+Homepage = "https://github.com/scitex-ai/scitex-container"
 Documentation = "https://scitex-container.readthedocs.io"
-Repository = "https://github.com/ywatanabe1989/scitex-container.git"
+Repository = "https://github.com/scitex-ai/scitex-container.git"
+
+[tool.hatch.build]
+exclude = [
+    "/src/scitex_container/_sphinx_html/.doctrees",
+    "/src/scitex_container/_sphinx_html/.buildinfo",
+    "/src/scitex_container/_sphinx_html/_sources",
+    "/src/scitex_container/_sphinx_html/**/fonts",
+    "/examples/*_out/FINISHED_SUCCESS/**/logs",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_container"]

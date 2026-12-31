@@ -53,7 +53,7 @@ html_theme_options = {
 
 html_context = {
     "display_github": True,
-    "github_user": "ywatanabe1989",
+    "github_user": "scitex-ai",
     "github_repo": "scitex-container",
     "github_version": "main",
     "conf_py_path": "/docs/sphinx/",

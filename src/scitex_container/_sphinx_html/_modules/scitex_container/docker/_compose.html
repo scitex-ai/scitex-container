@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_container.docker._compose &mdash; scitex-container 0.2.1 documentation</title>
+  <title>scitex_container.docker._compose &mdash; scitex-container 0.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             scitex-container
           </a>
@@ -51,6 +52,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -80,12 +82,12 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_container.docker._compose</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-02-25&quot;</span>
+<span class="c1"># Timestamp: "2026-02-25"</span>
 <span class="c1"># File: src/scitex_container/docker/_compose.py</span>
-<span class="sd">&quot;&quot;&quot;Docker Compose management — rebuild, restart, status.&quot;&quot;&quot;</span>
+<span class="sd">"""Docker Compose management — rebuild, restart, status."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -101,11 +103,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_find_compose_file</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Locate a docker-compose file for the given environment.</span>
+<span class="w">    </span><span class="sd">"""Locate a docker-compose file for the given environment.</span>
 
-<span class="sd">    Search order:</span>
-<span class="sd">    1. ``project_dir`` if provided.</span>
-<span class="sd">    2. Walk upward from cwd until a compose file is found.</span>
+<span class="sd">    With ``project_dir``, only that folder is searched: the project of the</span>
+<span class="sd">    current folder must never stand in for the one that was named. Without it,</span>
+<span class="sd">    the search walks upward from cwd until a compose file is found.</span>
 
 <span class="sd">    File names tried (in order):</span>
 <span class="sd">    - ``docker-compose.{env}.yml``</span>
@@ -115,9 +117,9 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    env : str</span>
-<span class="sd">        Environment name (e.g. ``&quot;dev&quot;``, ``&quot;prod&quot;``).</span>
+<span class="sd">        Environment name (e.g. ``"dev"``, ``"prod"``).</span>
 <span class="sd">    project_dir : Path or None</span>
-<span class="sd">        Explicit project directory to search first.</span>
+<span class="sd">        The only directory to search, if given.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -128,25 +130,19 @@
 <span class="sd">    ------</span>
 <span class="sd">    FileNotFoundError</span>
 <span class="sd">        If no compose file is found.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="sa">f</span><span class="s2">&quot;docker-compose.</span><span class="si">{</span><span class="n">env</span><span class="si">}</span><span class="s2">.yml&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;docker-compose.yml&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;compose.yml&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"docker-compose.</span><span class="si">{</span><span class="n">env</span><span class="si">}</span><span class="s2">.yml"</span><span class="p">,</span>
+        <span class="s2">"docker-compose.yml"</span><span class="p">,</span>
+        <span class="s2">"compose.yml"</span><span class="p">,</span>
     <span class="p">]</span>
 
     <span class="n">search_dirs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">project_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">search_dirs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
-
-    <span class="c1"># Walk upward from cwd</span>
-    <span class="n">current</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-        <span class="n">search_dirs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
-        <span class="n">parent</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">parent</span>
-        <span class="k">if</span> <span class="n">parent</span> <span class="o">==</span> <span class="n">current</span><span class="p">:</span>
-            <span class="k">break</span>
-        <span class="n">current</span> <span class="o">=</span> <span class="n">parent</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">cwd</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+        <span class="n">search_dirs</span> <span class="o">+=</span> <span class="p">[</span><span class="n">cwd</span><span class="p">,</span> <span class="o">*</span><span class="n">cwd</span><span class="o">.</span><span class="n">parents</span><span class="p">]</span>
 
     <span class="k">for</span> <span class="n">directory</span> <span class="ow">in</span> <span class="n">search_dirs</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
@@ -155,14 +151,14 @@
                 <span class="k">return</span> <span class="n">path</span>
 
     <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;No docker-compose file found for env=&#39;</span><span class="si">{</span><span class="n">env</span><span class="si">}</span><span class="s2">&#39;.</span><span class="se">\n</span><span class="s2">&quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;Searched directories (in order): </span><span class="si">{</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">search_dirs</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;Tried filenames: </span><span class="si">{</span><span class="n">candidates</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">"No docker-compose file found for env='</span><span class="si">{</span><span class="n">env</span><span class="si">}</span><span class="s2">'.</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Searched directories (in order): </span><span class="si">{</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">search_dirs</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"Tried filenames: </span><span class="si">{</span><span class="n">candidates</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">cmd</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run a command and stream output to stdout/stderr.</span>
+<span class="w">    </span><span class="sd">"""Run a command and stream output to stdout/stderr.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -175,7 +171,7 @@
 <span class="sd">    -------</span>
 <span class="sd">    int</span>
 <span class="sd">        Exit code.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span>
 
@@ -188,8 +184,8 @@
 <div class="viewcode-block" id="rebuild">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.rebuild">[docs]</a>
 <span class="nd">@supports_return_as</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">rebuild</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;dev&quot;</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Rebuild Docker containers without using the cache.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">rebuild</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"dev"</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Rebuild Docker containers without using the cache.</span>
 
 <span class="sd">    Runs: ``docker compose -f &lt;compose_file&gt; build --no-cache``</span>
 
@@ -205,12 +201,12 @@
 <span class="sd">    -------</span>
 <span class="sd">    int</span>
 <span class="sd">        Exit code of the docker compose command (0 = success).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">_project_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">if</span> <span class="n">project_dir</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">compose_file</span> <span class="o">=</span> <span class="n">_find_compose_file</span><span class="p">(</span><span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">project_dir</span><span class="o">=</span><span class="n">_project_dir</span><span class="p">)</span>
     <span class="n">cwd</span> <span class="o">=</span> <span class="n">compose_file</span><span class="o">.</span><span class="n">parent</span>
 
-    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;docker&quot;</span><span class="p">,</span> <span class="s2">&quot;compose&quot;</span><span class="p">,</span> <span class="s2">&quot;-f&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">&quot;build&quot;</span><span class="p">,</span> <span class="s2">&quot;--no-cache&quot;</span><span class="p">]</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"docker"</span><span class="p">,</span> <span class="s2">"compose"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">"build"</span><span class="p">,</span> <span class="s2">"--no-cache"</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">_run</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">)</span></div>
 
 
@@ -218,8 +214,8 @@
 <div class="viewcode-block" id="restart">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.restart">[docs]</a>
 <span class="nd">@supports_return_as</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">restart</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;dev&quot;</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Restart Docker containers (down then up).</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">restart</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"dev"</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Restart Docker containers (down then up).</span>
 
 <span class="sd">    Runs: ``docker compose -f &lt;compose_file&gt; down``</span>
 <span class="sd">    then: ``docker compose -f &lt;compose_file&gt; up -d``</span>
@@ -236,20 +232,20 @@
 <span class="sd">    int</span>
 <span class="sd">        Exit code of the final ``up -d`` command (0 = success).</span>
 <span class="sd">        If ``down`` fails its exit code is returned instead.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">_project_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">if</span> <span class="n">project_dir</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">compose_file</span> <span class="o">=</span> <span class="n">_find_compose_file</span><span class="p">(</span><span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">project_dir</span><span class="o">=</span><span class="n">_project_dir</span><span class="p">)</span>
     <span class="n">cwd</span> <span class="o">=</span> <span class="n">compose_file</span><span class="o">.</span><span class="n">parent</span>
 
     <span class="n">down_rc</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
-        <span class="p">[</span><span class="s2">&quot;docker&quot;</span><span class="p">,</span> <span class="s2">&quot;compose&quot;</span><span class="p">,</span> <span class="s2">&quot;-f&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">&quot;down&quot;</span><span class="p">],</span>
+        <span class="p">[</span><span class="s2">"docker"</span><span class="p">,</span> <span class="s2">"compose"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">"down"</span><span class="p">],</span>
         <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">down_rc</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">down_rc</span>
 
     <span class="k">return</span> <span class="n">_run</span><span class="p">(</span>
-        <span class="p">[</span><span class="s2">&quot;docker&quot;</span><span class="p">,</span> <span class="s2">&quot;compose&quot;</span><span class="p">,</span> <span class="s2">&quot;-f&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">&quot;up&quot;</span><span class="p">,</span> <span class="s2">&quot;-d&quot;</span><span class="p">],</span>
+        <span class="p">[</span><span class="s2">"docker"</span><span class="p">,</span> <span class="s2">"compose"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">"up"</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">],</span>
         <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
     <span class="p">)</span></div>
 
@@ -258,8 +254,8 @@
 <div class="viewcode-block" id="status">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.status">[docs]</a>
 <span class="nd">@supports_return_as</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;dev&quot;</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Get Docker container status for the given compose environment.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"dev"</span><span class="p">,</span> <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Get Docker container status for the given compose environment.</span>
 
 <span class="sd">    Runs: ``docker compose -f &lt;compose_file&gt; ps --format json``</span>
 
@@ -276,19 +272,19 @@
 <span class="sd">        Status information::</span>
 
 <span class="sd">            {</span>
-<span class="sd">                &quot;compose_file&quot;: &quot;/path/to/docker-compose.yml&quot;,</span>
-<span class="sd">                &quot;containers&quot;: [</span>
+<span class="sd">                "compose_file": "/path/to/docker-compose.yml",</span>
+<span class="sd">                "containers": [</span>
 <span class="sd">                    {</span>
-<span class="sd">                        &quot;name&quot;: &quot;myapp_web_1&quot;,</span>
-<span class="sd">                        &quot;state&quot;: &quot;running&quot;,</span>
-<span class="sd">                        &quot;image&quot;: &quot;myapp:latest&quot;,</span>
-<span class="sd">                        &quot;raw&quot;: {...},   # original JSON from docker compose ps</span>
+<span class="sd">                        "name": "myapp_web_1",</span>
+<span class="sd">                        "state": "running",</span>
+<span class="sd">                        "image": "myapp:latest",</span>
+<span class="sd">                        "raw": {...},   # original JSON from docker compose ps</span>
 <span class="sd">                    },</span>
 <span class="sd">                    ...</span>
 <span class="sd">                ],</span>
-<span class="sd">                &quot;returncode&quot;: 0,</span>
+<span class="sd">                "returncode": 0,</span>
 <span class="sd">            }</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 
     <span class="n">_project_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">if</span> <span class="n">project_dir</span> <span class="k">else</span> <span class="kc">None</span>
@@ -296,7 +292,7 @@
     <span class="n">cwd</span> <span class="o">=</span> <span class="n">compose_file</span><span class="o">.</span><span class="n">parent</span>
 
     <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="s2">&quot;docker&quot;</span><span class="p">,</span> <span class="s2">&quot;compose&quot;</span><span class="p">,</span> <span class="s2">&quot;-f&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">&quot;ps&quot;</span><span class="p">,</span> <span class="s2">&quot;--format&quot;</span><span class="p">,</span> <span class="s2">&quot;json&quot;</span><span class="p">],</span>
+        <span class="p">[</span><span class="s2">"docker"</span><span class="p">,</span> <span class="s2">"compose"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span> <span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"--format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">],</span>
         <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span>
@@ -327,17 +323,17 @@
         <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">raw_list</span><span class="p">:</span>
             <span class="n">containers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">{</span>
-                    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;Name&quot;</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
-                    <span class="s2">&quot;state&quot;</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;State&quot;</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
-                    <span class="s2">&quot;image&quot;</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;Image&quot;</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;image&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
-                    <span class="s2">&quot;raw&quot;</span><span class="p">:</span> <span class="n">item</span><span class="p">,</span>
+                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                    <span class="s2">"state"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"State"</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                    <span class="s2">"image"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Image"</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"image"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                    <span class="s2">"raw"</span><span class="p">:</span> <span class="n">item</span><span class="p">,</span>
                 <span class="p">}</span>
             <span class="p">)</span>
 
     <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">&quot;compose_file&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span>
-        <span class="s2">&quot;containers&quot;</span><span class="p">:</span> <span class="n">containers</span><span class="p">,</span>
-        <span class="s2">&quot;returncode&quot;</span><span class="p">:</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="p">,</span>
+        <span class="s2">"compose_file"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">compose_file</span><span class="p">),</span>
+        <span class="s2">"containers"</span><span class="p">:</span> <span class="n">containers</span><span class="p">,</span>
+        <span class="s2">"returncode"</span><span class="p">:</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="p">,</span>
     <span class="p">}</span></div>
 
 
@@ -352,13 +348,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p></p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -369,7 +365,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

@@ -37,8 +37,8 @@ def forward_port_cmd(
 
     \b
     Example:
-      $ scitex-container forward-port job-1 /scratch/me/job-1/server.sock
-      $ scitex-container forward-port job-1 /scratch/me/job-1/server.sock --port 8000
+      $ scitex-container forward-port job-1 /tmp/job-1/server.sock
+      $ scitex-container forward-port job-1 /tmp/job-1/server.sock --port 8000
     """
     from scitex_container.apptainer import forward_port
     from scitex_container.apptainer._forward_port import is_wider_than_this_machine

@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_container.apptainer._lockgen &mdash; scitex-container 0.2.1 documentation</title>
+  <title>scitex_container.apptainer._lockgen &mdash; scitex-container 0.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/documentation_options.js?v=423e15eb"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             scitex-container
           </a>
@@ -51,6 +52,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">CLI Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../network_policy.html">Network Policy</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -80,18 +82,18 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_container.apptainer._lockgen</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-05-24&quot;</span>
+<span class="c1"># Timestamp: "2026-05-24"</span>
 <span class="c1"># File: src/scitex_container/apptainer/_lockgen.py</span>
-<span class="sd">&quot;&quot;&quot;Lock capture, locked-def generation, and version-set comparison.</span>
+<span class="sd">"""Lock capture, locked-def generation, and version-set comparison.</span>
 
 <span class="sd">Three pure pieces of the reproducible round-trip:</span>
 
 <span class="sd">1. ``capture_lock`` — introspect a built SIF for the *actually installed*</span>
 <span class="sd">   versions (pip / dpkg / node) and write a single combined ``.lock``</span>
-<span class="sd">   file. The lock is only knowable post-build; that&#39;s why up-front</span>
+<span class="sd">   file. The lock is only knowable post-build; that's why up-front</span>
 <span class="sd">   pinning is impossible and the round-trip is needed.</span>
 <span class="sd">2. ``generate_locked_def`` — emit a new ``.def`` from a rough ``.def``</span>
 <span class="sd">   plus a captured lock, pinning every pip package to its frozen</span>
@@ -99,13 +101,15 @@
 <span class="sd">   the lock for the round-trip comparison but apt-version injection is</span>
 <span class="sd">   deferred (operator step 3) — the version-set comparison still proves</span>
 <span class="sd">   reproducibility of the pip surface, the dominant drift source.</span>
-<span class="sd">3. ``compare_locks`` — the round-trip gate: are two locks&#39; version sets</span>
+<span class="sd">3. ``compare_locks`` — the round-trip gate: are two locks' version sets</span>
 <span class="sd">   identical? Returns a structured diff naming what drifted.</span>
 
 <span class="sd">The on-disk ``.lock`` format is a single text file with section headers</span>
 <span class="sd">so a human can read it and ``compare_locks`` can parse it back::</span>
 
 <span class="sd">    # scitex-container lock</span>
+<span class="sd">    [metadata]</span>
+<span class="sd">    pip_executable=/opt/example-venv/bin/pip</span>
 <span class="sd">    [pip]</span>
 <span class="sd">    numpy==2.1.0</span>
 <span class="sd">    ...</span>
@@ -113,108 +117,113 @@
 <span class="sd">    libc6=2.39-0ubuntu8</span>
 <span class="sd">    ...</span>
 <span class="sd">    [node]</span>
-<span class="sd">    {&quot;dependencies&quot;: {...}}</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    {"dependencies": {...}}</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">slogging</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scitex_container._compat</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">detect_container_cmd</span>
 
-<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="n">_SECTIONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;pip&quot;</span><span class="p">,</span> <span class="s2">&quot;dpkg&quot;</span><span class="p">,</span> <span class="s2">&quot;node&quot;</span><span class="p">)</span>
+<span class="n">_SECTIONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"metadata"</span><span class="p">,</span> <span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"dpkg"</span><span class="p">,</span> <span class="s2">"node"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="Lock">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.Lock">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Lock</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Parsed version sets captured from a SIF.</span>
+<span class="w">    </span><span class="sd">"""Parsed version sets captured from a SIF.</span>
 
 <span class="sd">    pip / dpkg are ``{name: version}`` maps; node is the raw</span>
 <span class="sd">    ``npm list -g --json`` text (kept verbatim — the JSON shape is the</span>
 <span class="sd">    version set for node globals).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
+    <span class="n">pip_executable</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">pip</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">dpkg</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-    <span class="n">node</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+    <span class="n">node</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Lock.version_set">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.Lock.version_set">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">version_set</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Flat ``{qualified_name: version}`` map for set comparison.</span>
+<span class="w">        </span><span class="sd">"""Flat ``{qualified_name: version}`` map for set comparison.</span>
 
+<span class="sd">        ``pip_executable`` is replay-target metadata, not installed content,</span>
+<span class="sd">        so it is intentionally excluded from reproducibility comparison.</span>
 <span class="sd">        node packages are flattened from the npm JSON into</span>
 <span class="sd">        ``node:&lt;name&gt; -&gt; &lt;version&gt;`` entries so a node-global drift is</span>
 <span class="sd">        caught by the same comparison as pip/dpkg.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">merged</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pip</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">merged</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;pip:</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ver</span>
+            <span class="n">merged</span><span class="p">[</span><span class="sa">f</span><span class="s2">"pip:</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ver</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dpkg</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">merged</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;dpkg:</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ver</span>
+            <span class="n">merged</span><span class="p">[</span><span class="sa">f</span><span class="s2">"dpkg:</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ver</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="ow">in</span> <span class="n">_parse_node_versions</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">node</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">merged</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;node:</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ver</span>
+            <span class="n">merged</span><span class="p">[</span><span class="sa">f</span><span class="s2">"node:</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ver</span>
         <span class="k">return</span> <span class="n">merged</span></div>
 </div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_node_versions</span><span class="p">(</span><span class="n">node_json</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Extract ``{name: version}`` from ``npm list -g --json`` output.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Extract ``{name: version}`` from ``npm list -g --json`` output."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">node_json</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
         <span class="k">return</span> <span class="p">{}</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">node_json</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">{}</span>
-    <span class="n">deps</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dependencies&quot;</span><span class="p">,</span> <span class="p">{})</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="n">deps</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dependencies"</span><span class="p">,</span> <span class="p">{})</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">deps</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">&quot;version&quot;</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
-            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">&quot;version&quot;</span><span class="p">])</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"version"</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">"version"</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_pip_freeze</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Parse ``pip freeze`` output into ``{name: version}``.</span>
+<span class="w">    </span><span class="sd">"""Parse ``pip freeze`` output into ``{name: version}``.</span>
 
 <span class="sd">    Handles the common ``name==ver`` form; lines without ``==`` (editable</span>
 <span class="sd">    installs, VCS pins, ``-e`` URLs) are kept under their raw key so a</span>
 <span class="sd">    drift in them is still caught.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
         <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span> <span class="ow">or</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;#&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span> <span class="ow">or</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="k">if</span> <span class="s2">&quot;==&quot;</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
-            <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;==&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"=="</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+            <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"=="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
             <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span> <span class="o">=</span> <span class="n">ver</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="c1"># editable / VCS / url pin — key on the whole line, no version</span>
-            <span class="n">out</span><span class="p">[</span><span class="n">line</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">line</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_dpkg</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Parse ``dpkg-query -W -f=${Package}=${Version}`` into a map.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Parse ``dpkg-query -W -f=${Package}=${Version}`` into a map."""</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
         <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">&quot;=&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
         <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span> <span class="o">=</span> <span class="n">ver</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">out</span>
 
@@ -226,7 +235,7 @@
     <span class="n">sif_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">lock_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Lock</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Introspect a built SIF and write a combined ``.lock`` file.</span>
+<span class="w">    </span><span class="sd">"""Introspect a built SIF and write a combined ``.lock`` file.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -244,35 +253,15 @@
 <span class="sd">    ------</span>
 <span class="sd">    FileNotFoundError</span>
 <span class="sd">        If the SIF or the container command is missing.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">sif_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SIF not found: </span><span class="si">{</span><span class="n">sif_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-
-    <span class="n">cmd</span> <span class="o">=</span> <span class="n">detect_container_cmd</span><span class="p">()</span>
-    <span class="n">lock</span> <span class="o">=</span> <span class="n">Lock</span><span class="p">()</span>
-
-    <span class="c1"># pip may be `pip` or `pip3` depending on the base image; try both and</span>
-    <span class="c1"># take the first that yields output.</span>
-    <span class="k">for</span> <span class="n">pip_bin</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;pip&quot;</span><span class="p">,</span> <span class="s2">&quot;pip3&quot;</span><span class="p">):</span>
-        <span class="n">pip_out</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="n">pip_bin</span><span class="p">,</span> <span class="s2">&quot;freeze&quot;</span><span class="p">])</span>
-        <span class="k">if</span> <span class="n">pip_out</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-            <span class="n">lock</span><span class="o">.</span><span class="n">pip</span> <span class="o">=</span> <span class="n">_parse_pip_freeze</span><span class="p">(</span><span class="n">pip_out</span><span class="p">)</span>
-            <span class="k">break</span>
-
-    <span class="n">dpkg_out</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span>
-        <span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;dpkg-query&quot;</span><span class="p">,</span> <span class="s2">&quot;-W&quot;</span><span class="p">,</span> <span class="s2">&quot;-f=$</span><span class="si">{Package}</span><span class="s2">=$</span><span class="si">{Version}</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">]</span>
-    <span class="p">)</span>
-    <span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span> <span class="o">=</span> <span class="n">_parse_dpkg</span><span class="p">(</span><span class="n">dpkg_out</span><span class="p">)</span>
-
-    <span class="n">node_out</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span>
-        <span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;npm&quot;</span><span class="p">,</span> <span class="s2">&quot;list&quot;</span><span class="p">,</span> <span class="s2">&quot;-g&quot;</span><span class="p">,</span> <span class="s2">&quot;--depth=0&quot;</span><span class="p">,</span> <span class="s2">&quot;--json&quot;</span><span class="p">]</span>
-    <span class="p">)</span>
-    <span class="n">lock</span><span class="o">.</span><span class="n">node</span> <span class="o">=</span> <span class="n">node_out</span>
-
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If the image cannot be run, if a package manager in it fails, or if</span>
+<span class="sd">        none lists a single package. No lock file is written then: an empty</span>
+<span class="sd">        lock would compare as identical to another empty one.</span>
+<span class="sd">    """</span>
+    <span class="n">lock</span> <span class="o">=</span> <span class="n">read_image</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
     <span class="n">write_lock</span><span class="p">(</span><span class="n">lock</span><span class="p">,</span> <span class="n">lock_path</span><span class="p">)</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-        <span class="s2">&quot;Captured lock: </span><span class="si">%d</span><span class="s2"> pip, </span><span class="si">%d</span><span class="s2"> dpkg, </span><span class="si">%d</span><span class="s2"> node packages&quot;</span><span class="p">,</span>
+        <span class="s2">"Captured lock: </span><span class="si">%d</span><span class="s2"> pip, </span><span class="si">%d</span><span class="s2"> dpkg, </span><span class="si">%d</span><span class="s2"> node packages"</span><span class="p">,</span>
         <span class="nb">len</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="p">),</span>
         <span class="nb">len</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span><span class="p">),</span>
         <span class="nb">len</span><span class="p">(</span><span class="n">_parse_node_versions</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">node</span><span class="p">)),</span>
@@ -281,45 +270,99 @@
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_exec_capture</span><span class="p">(</span><span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run an introspection command inside the SIF, isolated from the host.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_image</span><span class="p">(</span><span class="n">sif_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Lock</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The versions installed in an image. Raises like ``capture_lock``."""</span>
+    <span class="n">sif_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SIF not found: </span><span class="si">{</span><span class="n">sif_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-<span class="sd">    Uses ``--cleanenv --no-home --containall`` so the *container&#39;s* own</span>
-<span class="sd">    package managers and site-packages are introspected — NOT the host&#39;s.</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="n">detect_container_cmd</span><span class="p">()</span>
+    <span class="n">lock</span> <span class="o">=</span> <span class="n">Lock</span><span class="p">()</span>
+
+    <span class="c1"># pip may be `pip` or `pip3` depending on the base image; try both and</span>
+    <span class="c1"># take the first that yields output.</span>
+    <span class="k">for</span> <span class="n">pip_bin</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"pip"</span><span class="p">,</span> <span class="s2">"pip3"</span><span class="p">):</span>
+        <span class="n">pip_out</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="n">pip_bin</span><span class="p">,</span> <span class="s2">"freeze"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">pip_out</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="n">lock</span><span class="o">.</span><span class="n">pip</span> <span class="o">=</span> <span class="n">_parse_pip_freeze</span><span class="p">(</span><span class="n">pip_out</span><span class="p">)</span>
+            <span class="n">lock</span><span class="o">.</span><span class="n">pip_executable</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span>
+                <span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"command -v </span><span class="si">{</span><span class="n">pip_bin</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="k">break</span>
+
+    <span class="n">dpkg_out</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span>
+        <span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="s2">"dpkg-query"</span><span class="p">,</span> <span class="s2">"-W"</span><span class="p">,</span> <span class="s2">"-f=$</span><span class="si">{Package}</span><span class="s2">=$</span><span class="si">{Version}</span><span class="se">\n</span><span class="s2">"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span> <span class="o">=</span> <span class="n">_parse_dpkg</span><span class="p">(</span><span class="n">dpkg_out</span><span class="p">)</span>
+
+    <span class="n">node_out</span> <span class="o">=</span> <span class="n">_exec_capture</span><span class="p">(</span>
+        <span class="n">cmd</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">,</span> <span class="p">[</span><span class="s2">"npm"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">,</span> <span class="s2">"--depth=0"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">lock</span><span class="o">.</span><span class="n">node</span> <span class="o">=</span> <span class="n">node_out</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">lock</span><span class="o">.</span><span class="n">version_set</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pip, dpkg and npm list no package in </span><span class="si">{</span><span class="n">sif_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lock</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_exec_capture</span><span class="p">(</span><span class="n">cmd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sif_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run an introspection command inside the SIF, isolated from the host.</span>
+
+<span class="sd">    Uses ``--cleanenv --no-home --containall`` so the *container's* own</span>
+<span class="sd">    package managers and site-packages are introspected — NOT the host's.</span>
 <span class="sd">    Without these, apptainer auto-mounts ``$HOME`` and inherits the host</span>
 <span class="sd">    ``PATH`` / ``PYTHONPATH`` / ``~/.local``, so ``pip freeze`` would</span>
 <span class="sd">    capture the host environment and silently defeat reproducibility.</span>
 
-<span class="sd">    Returns the command&#39;s stdout, or ``&quot;&quot;`` when it fails (e.g. the tool</span>
-<span class="sd">    is absent from this base image).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">&quot;exec&quot;</span><span class="p">,</span> <span class="s2">&quot;--cleanenv&quot;</span><span class="p">,</span> <span class="s2">&quot;--no-home&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="o">*</span><span class="n">argv</span><span class="p">],</span>
-        <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="sd">    Returns the command's stdout, or ``""`` when the image has no such tool.</span>
+<span class="sd">    Raises ``RuntimeError`` when the image cannot be run or the tool fails.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">"exec"</span><span class="p">,</span> <span class="s2">"--cleanenv"</span><span class="p">,</span> <span class="s2">"--no-home"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">),</span> <span class="o">*</span><span class="n">argv</span><span class="p">],</span>
+            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span>
+    <span class="c1"># npm also exits with an error when it only has remarks on the packages.</span>
+    <span class="k">if</span> <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"npm"</span> <span class="ow">and</span> <span class="n">_parse_node_versions</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="n">run</span><span class="p">([</span><span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"command -v </span><span class="si">{</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> &gt;/dev/null || echo absent"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">asked</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">asked</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"absent"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Could not run </span><span class="si">{</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">sif_path</span><span class="si">}</span><span class="s2"> (exit code </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">): "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">asked</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
 
 
 <div class="viewcode-block" id="write_lock">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.write_lock">[docs]</a>
 <span class="nd">@supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">write_lock</span><span class="p">(</span><span class="n">lock</span><span class="p">:</span> <span class="n">Lock</span><span class="p">,</span> <span class="n">lock_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Serialize a ``Lock`` to the combined ``.lock`` text format.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Serialize a ``Lock`` to the combined ``.lock`` text format."""</span>
     <span class="n">lock_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">lock_path</span><span class="p">)</span>
     <span class="n">lock_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;# scitex-container lock&quot;</span><span class="p">,</span> <span class="s2">&quot;[pip]&quot;</span><span class="p">]</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"# scitex-container lock"</span><span class="p">,</span> <span class="s2">"[metadata]"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">lock</span><span class="o">.</span><span class="n">pip_executable</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pip_executable=</span><span class="si">{</span><span class="n">lock</span><span class="o">.</span><span class="n">pip_executable</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"[pip]"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="p">):</span>
         <span class="n">ver</span> <span class="o">=</span> <span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">==</span><span class="si">{</span><span class="n">ver</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">ver</span> <span class="k">else</span> <span class="n">name</span><span class="p">)</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;[dpkg]&quot;</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">==</span><span class="si">{</span><span class="n">ver</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ver</span> <span class="k">else</span> <span class="n">name</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"[dpkg]"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span><span class="p">):</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;[node]&quot;</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"[node]"</span><span class="p">)</span>
     <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
 
-    <span class="n">lock_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">lock_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">lock_path</span></div>
 
 
@@ -328,7 +371,7 @@
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.read_lock">[docs]</a>
 <span class="nd">@supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">read_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Lock</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Parse a combined ``.lock`` file back into a ``Lock``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Parse a combined ``.lock`` file back into a ``Lock``."""</span>
     <span class="n">lock_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">lock_path</span><span class="p">)</span>
     <span class="n">text</span> <span class="o">=</span> <span class="n">lock_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
     <span class="n">lock</span> <span class="o">=</span> <span class="n">Lock</span><span class="p">()</span>
@@ -336,31 +379,34 @@
     <span class="n">section</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">node_lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-        <span class="n">line</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">line</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">stripped</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">stripped</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;#&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">stripped</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^\[(\w+)\]$&quot;</span><span class="p">,</span> <span class="n">stripped</span><span class="p">)</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\[(\w+)\]$"</span><span class="p">,</span> <span class="n">stripped</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">m</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_SECTIONS</span><span class="p">:</span>
             <span class="n">section</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
             <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">&quot;pip&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">"metadata"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">stripped</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"pip_executable="</span><span class="p">):</span>
+                <span class="n">lock</span><span class="o">.</span><span class="n">pip_executable</span> <span class="o">=</span> <span class="n">stripped</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">"pip"</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">stripped</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="k">if</span> <span class="s2">&quot;==&quot;</span> <span class="ow">in</span> <span class="n">stripped</span><span class="p">:</span>
-                <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">stripped</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;==&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">"=="</span> <span class="ow">in</span> <span class="n">stripped</span><span class="p">:</span>
+                <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">stripped</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"=="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
                 <span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span> <span class="o">=</span> <span class="n">ver</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="p">[</span><span class="n">stripped</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
-        <span class="k">elif</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">&quot;dpkg&quot;</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">stripped</span> <span class="ow">or</span> <span class="s2">&quot;=&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stripped</span><span class="p">:</span>
+                <span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="p">[</span><span class="n">stripped</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="k">elif</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">"dpkg"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">stripped</span> <span class="ow">or</span> <span class="s2">"="</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stripped</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">stripped</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;=&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="o">=</span> <span class="n">stripped</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
             <span class="n">lock</span><span class="o">.</span><span class="n">dpkg</span><span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span> <span class="o">=</span> <span class="n">ver</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">&quot;node&quot;</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">section</span> <span class="o">==</span> <span class="s2">"node"</span><span class="p">:</span>
             <span class="n">node_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
 
-    <span class="n">lock</span><span class="o">.</span><span class="n">node</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">node_lines</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">lock</span><span class="o">.</span><span class="n">node</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">node_lines</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">lock</span></div>
 
 
@@ -373,7 +419,7 @@
     <span class="n">lock</span><span class="p">:</span> <span class="n">Lock</span><span class="p">,</span>
     <span class="n">out_def</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Emit a version-pinned ``.def`` from a rough ``.def`` + a lock.</span>
+<span class="w">    </span><span class="sd">"""Emit a version-pinned ``.def`` from a rough ``.def`` + a lock.</span>
 
 <span class="sd">    The locked def is the rough def with a pinned-pip ``%post`` stanza</span>
 <span class="sd">    appended: ``pip install pkg==ver ...`` for every frozen pip package.</span>
@@ -398,54 +444,72 @@
 <span class="sd">    -------</span>
 <span class="sd">    Path</span>
 <span class="sd">        Path to the written locked ``.def``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">rough_def</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rough_def</span><span class="p">)</span>
     <span class="n">out_def</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">out_def</span><span class="p">)</span>
     <span class="n">base</span> <span class="o">=</span> <span class="n">rough_def</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
 
-    <span class="n">pins</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">==</span><span class="si">{</span><span class="n">ver</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="k">if</span> <span class="n">ver</span><span class="p">]</span>
+    <span class="n">pins</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">==</span><span class="si">{</span><span class="n">ver</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ver</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">pip</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="k">if</span> <span class="n">ver</span><span class="p">]</span>
 
     <span class="n">stanza_lines</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="s2">&quot;&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;# --- scitex-container: pinned pip versions (generated) ---------------&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;# Re-pin every pip package to the version frozen from the rough build.&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;# A no-op when the resolver already lands these versions; forces the&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;# pin when it would otherwise drift. Reproduces the captured pip set.&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;%post&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;    set -e&quot;</span><span class="p">,</span>
+        <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"# --- scitex-container: pinned pip versions (generated) ---------------"</span><span class="p">,</span>
+        <span class="s2">"# Re-pin every pip package to the version frozen from the rough build."</span><span class="p">,</span>
+        <span class="s2">"# A no-op when the resolver already lands these versions; forces the"</span><span class="p">,</span>
+        <span class="s2">"# pin when it would otherwise drift. Reproduces the captured pip set."</span><span class="p">,</span>
+        <span class="s2">"%post"</span><span class="p">,</span>
+        <span class="s2">"    set -e"</span><span class="p">,</span>
     <span class="p">]</span>
     <span class="k">if</span> <span class="n">pins</span><span class="p">:</span>
         <span class="c1"># Heredoc a requirements file rather than a long argv — robust to</span>
         <span class="c1"># any pin count and shell-quoting-safe.</span>
-        <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;    cat &gt; /tmp/scitex-pins.txt &lt;&lt;&#39;SCITEX_PINS&#39;&quot;</span><span class="p">)</span>
+        <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"    cat &gt; /tmp/scitex-pins.txt &lt;&lt;'SCITEX_PINS'"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">pin</span> <span class="ow">in</span> <span class="n">pins</span><span class="p">:</span>
-            <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">pin</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;SCITEX_PINS&quot;</span><span class="p">)</span>
-        <span class="c1"># Pick the pip the base ships (pip / pip3) and add</span>
-        <span class="c1"># --break-system-packages only when this pip understands it</span>
+            <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">pin</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"SCITEX_PINS"</span><span class="p">)</span>
+        <span class="c1"># Replay through the same pip environment captured from the rough</span>
+        <span class="c1"># image.  This matters when the recipe's runtime PATH selects a venv</span>
+        <span class="c1"># that Apptainer does not expose while running %post.  Older locks do</span>
+        <span class="c1"># not carry this metadata, so retain system pip as a safe fallback.</span>
+        <span class="c1"># Add --break-system-packages only when this pip understands it</span>
         <span class="c1"># (PEP 668 environments: Ubuntu 24.04, Debian 12, alpine 3.19+).</span>
         <span class="c1"># --no-deps: pin exactly the captured set without re-resolving.</span>
+        <span class="c1"># --ignore-installed: do not ask pip to uninstall distributions owned</span>
+        <span class="c1"># by the base image's package manager.  Debian/Ubuntu Python packages</span>
+        <span class="c1"># may have no RECORD file, so an uninstall attempt fails before the</span>
+        <span class="c1"># pinned wheel can be installed.  Installing the wheel alongside the</span>
+        <span class="c1"># distro package leaves dpkg ownership intact while the pip-installed</span>
+        <span class="c1"># copy takes precedence on Python's import path.</span>
+        <span class="n">pip_executable</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">lock</span><span class="o">.</span><span class="n">pip_executable</span><span class="p">)</span>
         <span class="n">stanza_lines</span> <span class="o">+=</span> <span class="p">[</span>
-            <span class="s1">&#39;    _pip=&quot;$(command -v pip3 || command -v pip)&quot;&#39;</span><span class="p">,</span>
-            <span class="s1">&#39;    _bsp=&quot;&quot;&#39;</span><span class="p">,</span>
-            <span class="s1">&#39;    if &quot;$_pip&quot; install --help 2&gt;/dev/null | grep -q -- &#39;</span>
-            <span class="s2">&quot;--break-system-packages; then&quot;</span><span class="p">,</span>
-            <span class="s1">&#39;        _bsp=&quot;--break-system-packages&quot;&#39;</span><span class="p">,</span>
-            <span class="s2">&quot;    fi&quot;</span><span class="p">,</span>
-            <span class="s1">&#39;    &quot;$_pip&quot; install --no-deps $_bsp -r /tmp/scitex-pins.txt&#39;</span><span class="p">,</span>
-            <span class="s2">&quot;    rm -f /tmp/scitex-pins.txt&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"    _pip=</span><span class="si">{</span><span class="n">pip_executable</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">pip_executable</span> <span class="k">else</span> <span class="s1">'    _pip=""'</span><span class="p">,</span>
+            <span class="s1">'    if [ ! -x "$_pip" ]; then'</span><span class="p">,</span>
+            <span class="s1">'        _pip="$(command -v pip3 || command -v pip)"'</span><span class="p">,</span>
+            <span class="s2">"    fi"</span><span class="p">,</span>
+            <span class="s1">'    _bsp=""'</span><span class="p">,</span>
+            <span class="p">(</span>
+                <span class="s1">'    if "$_pip" install --help 2&gt;/dev/null | grep -q -- '</span>
+                <span class="s2">"--break-system-packages; then"</span>
+            <span class="p">),</span>
+            <span class="s1">'        _bsp="--break-system-packages"'</span><span class="p">,</span>
+            <span class="s2">"    fi"</span><span class="p">,</span>
+            <span class="p">(</span>
+                <span class="s1">'    "$_pip" install --ignore-installed --no-deps $_bsp '</span>
+                <span class="s2">"-r /tmp/scitex-pins.txt"</span>
+            <span class="p">),</span>
+            <span class="s2">"    rm -f /tmp/scitex-pins.txt"</span><span class="p">,</span>
         <span class="p">]</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;    : # no pip packages captured&quot;</span><span class="p">)</span>
+        <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"    : # no pip packages captured"</span><span class="p">)</span>
     <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-        <span class="s2">&quot;# --- end scitex-container pins ---------------------------------------&quot;</span>
+        <span class="s2">"# --- end scitex-container pins ---------------------------------------"</span>
     <span class="p">)</span>
-    <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+    <span class="n">stanza_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 
     <span class="n">out_def</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">out_def</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">stanza_lines</span><span class="p">))</span>
+    <span class="n">out_def</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">stanza_lines</span><span class="p">))</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-        <span class="s2">&quot;Generated locked def with </span><span class="si">%d</span><span class="s2"> pinned pip packages: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pins</span><span class="p">),</span> <span class="n">out_def</span>
+        <span class="s2">"Generated locked def with </span><span class="si">%d</span><span class="s2"> pinned pip packages: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pins</span><span class="p">),</span> <span class="n">out_def</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">out_def</span></div>
 
@@ -455,7 +519,7 @@
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.LockDiff">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LockDiff</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Result of comparing two locks&#39; version sets.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Result of comparing two locks' version sets."""</span>
 
     <span class="n">identical</span><span class="p">:</span> <span class="nb">bool</span>
     <span class="n">changed</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>  <span class="c1"># name -&gt; (a, b)</span>
@@ -465,20 +529,20 @@
 <div class="viewcode-block" id="LockDiff.summary">
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.LockDiff.summary">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;One-paragraph human summary of the drift, or &#39;identical&#39;.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""One-paragraph human summary of the drift, or 'identical'."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">identical</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s2">&quot;version sets identical&quot;</span>
+            <span class="k">return</span> <span class="s2">"version sets identical"</span>
         <span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">changed</span><span class="p">:</span>
-            <span class="n">sample</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">())[:</span><span class="mi">10</span><span class="p">]</span>
+            <span class="n">sample</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">())[:</span><span class="mi">10</span><span class="p">]</span>
             <span class="p">)</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">changed</span><span class="p">)</span><span class="si">}</span><span class="s2"> changed (</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">)</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">changed</span><span class="p">)</span><span class="si">}</span><span class="s2"> changed (</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">only_in_a</span><span class="p">:</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">only_in_a</span><span class="p">)</span><span class="si">}</span><span class="s2"> only in rough&quot;</span><span class="p">)</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">only_in_a</span><span class="p">)</span><span class="si">}</span><span class="s2"> only in rough"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">only_in_b</span><span class="p">:</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">only_in_b</span><span class="p">)</span><span class="si">}</span><span class="s2"> only in rebuild&quot;</span><span class="p">)</span>
-        <span class="k">return</span> <span class="s2">&quot;; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span></div>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">only_in_b</span><span class="p">)</span><span class="si">}</span><span class="s2"> only in rebuild"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span></div>
 </div>
 
 
@@ -487,7 +551,7 @@
 <a class="viewcode-back" href="../../../api/scitex_container.html#scitex_container.apptainer.compare_locks">[docs]</a>
 <span class="nd">@supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">compare_locks</span><span class="p">(</span><span class="n">lock_a</span><span class="p">:</span> <span class="n">Lock</span><span class="p">,</span> <span class="n">lock_b</span><span class="p">:</span> <span class="n">Lock</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LockDiff</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compare two locks&#39; flat version sets — the round-trip gate.</span>
+<span class="w">    </span><span class="sd">"""Compare two locks' flat version sets — the round-trip gate.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -500,7 +564,7 @@
 <span class="sd">        ``identical=True`` when every package name maps to the same</span>
 <span class="sd">        version in both; otherwise the structured diff names every</span>
 <span class="sd">        changed / added / missing package.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">set_a</span> <span class="o">=</span> <span class="n">lock_a</span><span class="o">.</span><span class="n">version_set</span><span class="p">()</span>
     <span class="n">set_b</span> <span class="o">=</span> <span class="n">lock_b</span><span class="o">.</span><span class="n">version_set</span><span class="p">()</span>
 
@@ -533,13 +597,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p></p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -550,7 +614,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>
