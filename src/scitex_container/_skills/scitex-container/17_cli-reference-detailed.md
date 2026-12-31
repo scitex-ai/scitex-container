@@ -90,7 +90,7 @@ scitex-container sandbox maintain --sandbox-dir PATH COMMAND...
 # Configure PS1 prompt in sandbox
 scitex-container sandbox configure-ps1 --sandbox-dir PATH [--ps1 PROMPT]
 
-# Remove SIF files and artifacts (*.sif, *.sif.old, *.sif.backup.*)
+# Remove versioned SIF images that no link points to, and their backups
 scitex-container sandbox purge-sifs [--dir DIR] [--keep N]
 ```
 

@@ -89,5 +89,6 @@ apptainer.cleanup_sifs(
     containers_dir: Path,
     keep: int = 0,
 ) -> list[Path]
-# Removes *.sif, *.sif.old, *.sif.backup.*, and current.sif symlink
+# Removes old scitex-v*.sif and their backups. Keeps what a link points to
+# (the active image too), base images and files with other names.
 ```

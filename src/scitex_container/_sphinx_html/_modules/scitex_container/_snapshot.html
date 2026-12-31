@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_container._snapshot &mdash; scitex-container 0.1.11 documentation</title>
+  <title>scitex_container._snapshot &mdash; scitex-container 0.7.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=1e825a29"></script>
+      <script src="../../_static/documentation_options.js?v=423e15eb"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
-    <link rel="search" title="Search" href="../../search.html" /> 
+    <link rel="search" title="Search" href="../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../index.html" class="icon icon-home">
             scitex-container
           </a>
@@ -51,6 +52,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../cli_reference.html">CLI Reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../mcp_reference.html">MCP Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../network_policy.html">Network Policy</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
@@ -80,16 +82,16 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_container._snapshot</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-02-25&quot;</span>
+<span class="c1"># Timestamp: "2026-02-25"</span>
 <span class="c1"># File: src/scitex_container/_snapshot.py</span>
-<span class="sd">&quot;&quot;&quot;Environment snapshot for Clew reproducibility tracking.</span>
+<span class="sd">"""Environment snapshot for Clew reproducibility tracking.</span>
 
 <span class="sd">Captures container version, SIF hash, host package versions, dev repo git</span>
 <span class="sd">commits, and lock file hashes into a single JSON-serializable dict.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -115,7 +117,7 @@
     <span class="n">containers_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">dev_repos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capture a lightweight JSON-serializable environment snapshot.</span>
+<span class="w">    </span><span class="sd">"""Capture a lightweight JSON-serializable environment snapshot.</span>
 
 <span class="sd">    Gracefully degrades — never raises, just omits fields that cannot</span>
 <span class="sd">    be determined.</span>
@@ -134,16 +136,16 @@
 <span class="sd">        JSON-serializable snapshot with keys:</span>
 <span class="sd">        ``schema_version``, ``timestamp``, ``container``, ``host``,</span>
 <span class="sd">        ``dev_repos``, ``lock_files``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">snap</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;schema_version&quot;</span><span class="p">:</span> <span class="s2">&quot;1.0&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+        <span class="s2">"schema_version"</span><span class="p">:</span> <span class="s2">"1.0"</span><span class="p">,</span>
+        <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
     <span class="p">}</span>
 
-    <span class="n">snap</span><span class="p">[</span><span class="s2">&quot;container&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_container</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
-    <span class="n">snap</span><span class="p">[</span><span class="s2">&quot;host&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_host</span><span class="p">()</span>
-    <span class="n">snap</span><span class="p">[</span><span class="s2">&quot;dev_repos&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_dev_repos</span><span class="p">(</span><span class="n">dev_repos</span> <span class="ow">or</span> <span class="p">[])</span>
-    <span class="n">snap</span><span class="p">[</span><span class="s2">&quot;lock_files&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_lock_files</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">snap</span><span class="p">[</span><span class="s2">"container"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_container</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
+    <span class="n">snap</span><span class="p">[</span><span class="s2">"host"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_host</span><span class="p">()</span>
+    <span class="n">snap</span><span class="p">[</span><span class="s2">"dev_repos"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_dev_repos</span><span class="p">(</span><span class="n">dev_repos</span> <span class="ow">or</span> <span class="p">[])</span>
+    <span class="n">snap</span><span class="p">[</span><span class="s2">"lock_files"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_capture_lock_files</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">snap</span></div>
 
@@ -155,7 +157,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_capture_container</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capture container version and SIF hash.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Capture container version and SIF hash."""</span>
     <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">try</span><span class="p">:</span>
@@ -168,25 +170,25 @@
             <span class="n">cdir</span> <span class="o">=</span> <span class="n">find_containers_dir</span><span class="p">()</span>
 
         <span class="n">version</span> <span class="o">=</span> <span class="n">get_active_version</span><span class="p">(</span><span class="n">cdir</span><span class="p">)</span>
-        <span class="n">result</span><span class="p">[</span><span class="s2">&quot;version&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">version</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"version"</span><span class="p">]</span> <span class="o">=</span> <span class="n">version</span>
 
         <span class="c1"># Resolve the current.sif symlink to get the actual SIF path</span>
-        <span class="n">link</span> <span class="o">=</span> <span class="n">cdir</span> <span class="o">/</span> <span class="s2">&quot;current.sif&quot;</span>
+        <span class="n">link</span> <span class="o">=</span> <span class="n">cdir</span> <span class="o">/</span> <span class="s2">"current.sif"</span>
         <span class="k">if</span> <span class="n">link</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">():</span>
             <span class="n">sif_path</span> <span class="o">=</span> <span class="n">link</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">&quot;sif_path&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
+            <span class="n">result</span><span class="p">[</span><span class="s2">"sif_path"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-                <span class="n">result</span><span class="p">[</span><span class="s2">&quot;sif_sha256&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
+                <span class="n">result</span><span class="p">[</span><span class="s2">"sif_sha256"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">sif_path</span><span class="p">)</span>
 
                 <span class="c1"># Look for a .def-hash sidecar file</span>
-                <span class="n">def_hash_file</span> <span class="o">=</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">&quot;.def-hash&quot;</span><span class="p">)</span>
+                <span class="n">def_hash_file</span> <span class="o">=</span> <span class="n">sif_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".def-hash"</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">def_hash_file</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-                    <span class="n">result</span><span class="p">[</span><span class="s2">&quot;def_hash&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">def_hash_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                    <span class="n">result</span><span class="p">[</span><span class="s2">"def_hash"</span><span class="p">]</span> <span class="o">=</span> <span class="n">def_hash_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
         <span class="k">elif</span> <span class="n">link</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
             <span class="c1"># Plain file (not a symlink) — unusual but handle it</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">&quot;sif_path&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">link</span><span class="p">)</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">&quot;sif_sha256&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">link</span><span class="p">)</span>
+            <span class="n">result</span><span class="p">[</span><span class="s2">"sif_path"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">link</span><span class="p">)</span>
+            <span class="n">result</span><span class="p">[</span><span class="s2">"sif_sha256"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">link</span><span class="p">)</span>
 
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
         <span class="c1"># Gracefully degrade — return whatever was gathered</span>
@@ -201,7 +203,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_capture_host</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capture host package installation status.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Capture host package installation status."""</span>
     <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">try</span><span class="p">:</span>
@@ -210,8 +212,8 @@
         <span class="n">packages</span> <span class="o">=</span> <span class="n">check_packages</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">pkg_name</span><span class="p">,</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">packages</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">result</span><span class="p">[</span><span class="n">pkg_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="s2">&quot;installed&quot;</span><span class="p">:</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;installed&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
-                <span class="s2">&quot;version&quot;</span><span class="p">:</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;version&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">),</span>
+                <span class="s2">"installed"</span><span class="p">:</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"installed"</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+                <span class="s2">"version"</span><span class="p">:</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
             <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
         <span class="k">pass</span>
@@ -225,7 +227,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_capture_dev_repos</span><span class="p">(</span><span class="n">repo_paths</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capture git metadata for each dev repo path.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Capture git metadata for each dev repo path."""</span>
     <span class="n">repos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">for</span> <span class="n">raw_path</span> <span class="ow">in</span> <span class="n">repo_paths</span><span class="p">:</span>
@@ -236,44 +238,44 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_capture_one_repo</span><span class="p">(</span><span class="n">repo_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capture git metadata for a single repository path.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Capture git metadata for a single repository path."""</span>
     <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">repo_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-        <span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo_path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="n">repo_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo_path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
     <span class="p">}</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">repo_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;error&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;path does not exist&quot;</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"path does not exist"</span>
         <span class="k">return</span> <span class="n">entry</span>
 
-    <span class="n">git</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">&quot;git&quot;</span><span class="p">)</span>
+    <span class="n">git</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"git"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">git</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;error&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;git not found&quot;</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"git not found"</span>
         <span class="k">return</span> <span class="n">entry</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run a git command and return stripped stdout, or &#39;&#39; on failure.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Run a git command and return stripped stdout, or '' on failure."""</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-                <span class="p">[</span><span class="n">git</span><span class="p">,</span> <span class="s2">&quot;-C&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo_path</span><span class="p">)]</span> <span class="o">+</span> <span class="n">args</span><span class="p">,</span>
+                <span class="p">[</span><span class="n">git</span><span class="p">,</span> <span class="s2">"-C"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo_path</span><span class="p">)]</span> <span class="o">+</span> <span class="n">args</span><span class="p">,</span>
                 <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="k">return</span> <span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+            <span class="k">return</span> <span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s2">&quot;&quot;</span>
+            <span class="k">return</span> <span class="s2">""</span>
 
-    <span class="n">commit</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">&quot;rev-parse&quot;</span><span class="p">,</span> <span class="s2">&quot;HEAD&quot;</span><span class="p">])</span>
+    <span class="n">commit</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">commit</span><span class="p">:</span>
-        <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;commit&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">commit</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">"commit"</span><span class="p">]</span> <span class="o">=</span> <span class="n">commit</span>
 
-    <span class="n">branch</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">&quot;branch&quot;</span><span class="p">,</span> <span class="s2">&quot;--show-current&quot;</span><span class="p">])</span>
+    <span class="n">branch</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">"branch"</span><span class="p">,</span> <span class="s2">"--show-current"</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">branch</span><span class="p">:</span>
-        <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;branch&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">branch</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">"branch"</span><span class="p">]</span> <span class="o">=</span> <span class="n">branch</span>
 
-    <span class="n">porcelain</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">&quot;status&quot;</span><span class="p">,</span> <span class="s2">&quot;--porcelain&quot;</span><span class="p">])</span>
-    <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;dirty&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">porcelain</span><span class="p">)</span>
+    <span class="n">porcelain</span> <span class="o">=</span> <span class="n">_run</span><span class="p">([</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--porcelain"</span><span class="p">])</span>
+    <span class="n">entry</span><span class="p">[</span><span class="s2">"dirty"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">porcelain</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">entry</span>
 
@@ -284,7 +286,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_capture_lock_files</span><span class="p">(</span><span class="n">containers_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Capture SHA256 hashes of lock files in the containers directory.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Capture SHA256 hashes of lock files in the containers directory."""</span>
     <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">try</span><span class="p">:</span>
@@ -297,17 +299,17 @@
             <span class="n">cdir</span> <span class="o">=</span> <span class="n">find_containers_dir</span><span class="p">()</span>
 
         <span class="c1"># pip lock (requirements_lock.txt or requirements.lock)</span>
-        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;requirements_lock.txt&quot;</span><span class="p">,</span> <span class="s2">&quot;requirements.lock&quot;</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"requirements_lock.txt"</span><span class="p">,</span> <span class="s2">"requirements.lock"</span><span class="p">):</span>
             <span class="n">lock_path</span> <span class="o">=</span> <span class="n">cdir</span> <span class="o">/</span> <span class="n">candidate</span>
             <span class="k">if</span> <span class="n">lock_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-                <span class="n">result</span><span class="p">[</span><span class="s2">&quot;pip&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">lock_path</span><span class="p">)</span>
+                <span class="n">result</span><span class="p">[</span><span class="s2">"pip"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">lock_path</span><span class="p">)</span>
                 <span class="k">break</span>
 
         <span class="c1"># dpkg lock</span>
-        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;dpkg_lock.txt&quot;</span><span class="p">,</span> <span class="s2">&quot;dpkg.lock&quot;</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"dpkg_lock.txt"</span><span class="p">,</span> <span class="s2">"dpkg.lock"</span><span class="p">):</span>
             <span class="n">lock_path</span> <span class="o">=</span> <span class="n">cdir</span> <span class="o">/</span> <span class="n">candidate</span>
             <span class="k">if</span> <span class="n">lock_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-                <span class="n">result</span><span class="p">[</span><span class="s2">&quot;dpkg&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">lock_path</span><span class="p">)</span>
+                <span class="n">result</span><span class="p">[</span><span class="s2">"dpkg"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sha256_file</span><span class="p">(</span><span class="n">lock_path</span><span class="p">)</span>
                 <span class="k">break</span>
 
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
@@ -322,10 +324,10 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sha256_file</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">chunk_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute SHA256 hex digest of a file, reading in chunks.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Compute SHA256 hex digest of a file, reading in chunks."""</span>
     <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;rb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
             <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
                 <span class="n">chunk</span> <span class="o">=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">chunk_size</span><span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">chunk</span><span class="p">:</span>
@@ -333,7 +335,7 @@
                 <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
     <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;&quot;</span>
+        <span class="k">return</span> <span class="s2">""</span>
 
 
 <span class="c1"># EOF</span>
@@ -346,13 +348,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p></p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -363,7 +365,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

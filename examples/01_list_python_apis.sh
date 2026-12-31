@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Timestamp: "2026-03-14"
 # File: examples/01_list_python_apis.sh
-# Author: ywatanabe
 #
 # Show available Python APIs in scitex_container (apptainer, docker, host modules)
 # using the CLI command: scitex-container list-python-apis -vv

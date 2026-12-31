@@ -45,7 +45,7 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "scitex-python", "host_path": "/home/user/proj/scitex-python"}
+            {"name": "scitex-python", "host_path": "/workspace/user/scitex-python"}
         ]
         # Act
         result = cb.build_dev_pythonpath(dev_repos)
@@ -56,8 +56,8 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "repo-a", "host_path": "/home/user/proj/repo-a"},
-            {"name": "repo-b", "host_path": "/home/user/proj/repo-b"},
+            {"name": "repo-a", "host_path": "/workspace/user/repo-a"},
+            {"name": "repo-b", "host_path": "/workspace/user/repo-b"},
         ]
         result = cb.build_dev_pythonpath(dev_repos)
         # Act
@@ -70,8 +70,8 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "repo-a", "host_path": "/home/user/proj/repo-a"},
-            {"name": "repo-b", "host_path": "/home/user/proj/repo-b"},
+            {"name": "repo-a", "host_path": "/workspace/user/repo-a"},
+            {"name": "repo-b", "host_path": "/workspace/user/repo-b"},
         ]
         result = cb.build_dev_pythonpath(dev_repos)
         # Act
@@ -84,8 +84,8 @@ class TestBuildDevPythonpath:
         # Arrange
         cb = _cb()
         dev_repos = [
-            {"name": "repo-a", "host_path": "/home/user/proj/repo-a"},
-            {"name": "repo-b", "host_path": "/home/user/proj/repo-b"},
+            {"name": "repo-a", "host_path": "/workspace/user/repo-a"},
+            {"name": "repo-b", "host_path": "/workspace/user/repo-b"},
         ]
         result = cb.build_dev_pythonpath(dev_repos)
         # Act
@@ -453,7 +453,7 @@ class TestBuildExecArgs:
 
     def test_dev_repos_add_bind_mounts(self):
         # Arrange
-        dev_repos = [{"name": "mylib", "host_path": "/home/alice/proj/mylib"}]
+        dev_repos = [{"name": "mylib", "host_path": "/workspace/alice/mylib"}]
         result = self._call(dev_repos=dev_repos)
         bind_specs = self._extract_bind_specs(result)
         # Act
@@ -463,7 +463,7 @@ class TestBuildExecArgs:
 
     def test_dev_repos_add_pythonpath_env_pythonpath_in_env_pairs(self):
         # Arrange
-        dev_repos = [{"name": "mylib", "host_path": "/home/alice/proj/mylib"}]
+        dev_repos = [{"name": "mylib", "host_path": "/workspace/alice/mylib"}]
         result = self._call(dev_repos=dev_repos)
         # Act
         env_pairs = self._extract_env_pairs(result)
@@ -473,7 +473,7 @@ class TestBuildExecArgs:
 
     def test_dev_repos_add_pythonpath_env_mylib_in_env_pairs_pythonpath(self):
         # Arrange
-        dev_repos = [{"name": "mylib", "host_path": "/home/alice/proj/mylib"}]
+        dev_repos = [{"name": "mylib", "host_path": "/workspace/alice/mylib"}]
         result = self._call(dev_repos=dev_repos)
         # Act
         env_pairs = self._extract_env_pairs(result)
@@ -525,6 +525,135 @@ class TestBuildExecArgs:
         # Act
         # Assert
         assert pwd_val.startswith("/home/alice")
+
+
+    # ---- overlay / fakeroot (SIF+overlay migration, Increment 1) ----
+
+    def test_default_output_is_byte_identical_golden(self):
+        """Defaults (overlay_path=None, fakeroot=False) must reproduce the
+        exact pre-change argv — the load-bearing safety invariant."""
+        # Arrange
+        project = Path("/home/alice") / "proj" / "myproject"
+        expected = [
+            "apptainer",
+            "exec",
+            "--containall",
+            "--cleanenv",
+            "--writable-tmpfs",
+            "--nv=false",
+            "--rocm=false",
+            "--no-nv",
+            "--no-rocm",
+            "--hostname",
+            "scitex-cloud",
+            "--env",
+            "TERM=xterm-256color",
+            "--env",
+            "SCITEX_CLOUD=true",
+            "--env",
+            "SCITEX_PROJECT=myproject",
+            "--env",
+            "SCITEX_USER=alice",
+            "--env",
+            "USER=alice",
+            "--env",
+            "LOGNAME=alice",
+            "--env",
+            "SHELL=/bin/bash",
+            "--env",
+            "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin",
+            "--home",
+            "/home/alice:/home/alice",
+            "--bind",
+            f"/data/proj/myproject:{project}:rw",
+            "--pwd",
+            str(project),
+            "/opt/scitex/scitex.sif",
+        ]
+        # Act
+        result = self._call()
+        # Assert
+        assert result == expected
+
+    def test_default_has_writable_tmpfs(self):
+        # Arrange
+        # Act
+        result = self._call()
+        # Assert
+        assert "--writable-tmpfs" in result
+
+    def test_default_has_no_overlay(self):
+        # Arrange
+        # Act
+        result = self._call()
+        # Assert
+        assert "--overlay" not in result
+
+    def test_default_has_no_fakeroot(self):
+        # Arrange
+        # Act
+        result = self._call()
+        # Assert
+        assert "--fakeroot" not in result
+
+    def test_overlay_path_emits_adjacent_overlay_pair(self):
+        # Arrange
+        result = self._call(overlay_path="/x/ov.img")
+        # Act
+        idx = result.index("--overlay")
+        # Assert
+        assert result[idx : idx + 2] == ["--overlay", "/x/ov.img"]
+
+    def test_overlay_path_removes_writable_tmpfs(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img")
+        # Assert
+        assert "--writable-tmpfs" not in result
+
+    def test_overlay_path_accepts_path_object(self):
+        # Arrange
+        result = self._call(overlay_path=Path("/x/ov.img"))
+        # Act
+        idx = result.index("--overlay")
+        # Assert
+        assert result[idx + 1] == "/x/ov.img"
+
+    def test_fakeroot_positioned_right_after_exec(self):
+        # Arrange
+        # Act
+        result = self._call(fakeroot=True)
+        # Assert
+        assert result[:3] == ["apptainer", "exec", "--fakeroot"]
+
+    def test_fakeroot_positioned_before_containall(self):
+        # Arrange
+        result = self._call(fakeroot=True)
+        # Act
+        # Assert
+        assert result.index("--fakeroot") < result.index("--containall")
+
+    def test_combined_fakeroot_before_containall(self):
+        # Arrange
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Act
+        # Assert
+        assert result.index("--fakeroot") < result.index("--containall")
+
+    def test_combined_overlay_pair_present(self):
+        # Arrange
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Act
+        idx = result.index("--overlay")
+        # Assert
+        assert result[idx : idx + 2] == ["--overlay", "/x/ov.img"]
+
+    def test_combined_no_writable_tmpfs(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Assert
+        assert "--writable-tmpfs" not in result
 
 
     # ---- helpers ----
@@ -871,6 +1000,27 @@ class TestBuildInstanceStartScript:
         # Assert
         assert container in result
 
+    def test_overlay_path_in_generated_script(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Assert
+        assert "--overlay /x/ov.img" in result
+
+    def test_fakeroot_in_generated_script(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Assert
+        assert "--fakeroot" in result
+
+    def test_pwd_stripped_with_overlay_fakeroot(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Assert
+        assert "--pwd" not in result
+
 
 # ---------------------------------------------------------------------------
 # build_srun_command
@@ -1006,6 +1156,28 @@ class TestBuildSrunCommand:
         # Act
         # Assert
         assert all(isinstance(t, str) for t in result)
+
+    def test_fakeroot_propagated_to_srun(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Assert
+        assert "--fakeroot" in result
+
+    def test_overlay_pair_propagated(self):
+        # Arrange
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Act
+        idx = result.index("--overlay")
+        # Assert
+        assert result[idx : idx + 2] == ["--overlay", "/x/ov.img"]
+
+    def test_overlay_removes_writable_tmpfs(self):
+        # Arrange
+        # Act
+        result = self._call(overlay_path="/x/ov.img", fakeroot=True)
+        # Assert
+        assert "--writable-tmpfs" not in result
 
 
 
