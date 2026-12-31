@@ -33,6 +33,8 @@ def status(ctx, as_json):
 
     _show_apptainer_status()
     click.echo()
+    _show_instance_status()
+    click.echo()
     _show_host_status()
     click.echo()
     _show_docker_status()
@@ -40,7 +42,7 @@ def status(ctx, as_json):
 
 def _collect_status() -> dict:
     """Aggregate status sections into a JSON-serialisable dict."""
-    payload: dict = {"apptainer": {}, "host": {}, "docker": {}}
+    payload: dict = {"apptainer": {}, "instances": [], "host": {}, "docker": {}}
 
     # Apptainer
     try:
@@ -72,6 +74,14 @@ def _collect_status() -> dict:
         payload["apptainer"] = {"error": str(exc)}
     except Exception as exc:
         payload["apptainer"] = {"error": str(exc)}
+
+    # Running instances and the network policy each was started with
+    try:
+        from scitex_container.apptainer import list_instance_network_status
+
+        payload["instances"] = list_instance_network_status()
+    except Exception as exc:
+        payload["instances"] = {"error": str(exc)}
 
     # Host
     try:
@@ -163,6 +173,29 @@ def _show_apptainer_status() -> None:
         click.echo(f"  SIF versions: {', '.join(parts)}")
     else:
         click.secho("  SIF versions: none built yet", fg="yellow")
+
+
+def _show_instance_status() -> None:
+    """Print running instances and the network policy each was started with."""
+    click.secho("Instances:", fg="cyan", bold=True)
+
+    try:
+        from scitex_container.apptainer import list_instance_network_status
+
+        instances = list_instance_network_status()
+    except Exception as exc:
+        click.secho(f"  Error listing instances: {exc}", fg="red")
+        return
+
+    if not instances:
+        click.echo("  none running")
+    for info in instances:
+        line = f"  {info['instance']}: network {info['requested']}"
+        if info["verified"]:
+            line += f" (verified at start, {info['checked_at']})"
+        elif info["requested"] != "unknown":
+            line += f" (NOT verified: {info['reason']})"
+        click.echo(line)
 
 
 def _show_host_status() -> None:

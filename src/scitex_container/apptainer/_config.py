@@ -24,10 +24,11 @@ config.yaml``), it wins over the user-scope file.
 
 from __future__ import annotations
 
-import scitex_logging as slogging
 from dataclasses import dataclass
 from pathlib import Path
 
+
+import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
 logger = slogging.getLogger(__name__)

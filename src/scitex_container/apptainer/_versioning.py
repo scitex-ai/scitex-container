@@ -9,13 +9,18 @@ Supports both SIF images (scitex-v*.sif) and sandbox directories
 
 from __future__ import annotations
 
-import scitex_logging as slogging
+import hashlib
+import os
 import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
 
+import scitex_logging as slogging
+
 from scitex_container._compat import supports_return_as
+
+from ._links import link_steps, link_to, linked_paths
 
 logger = slogging.getLogger(__name__)
 
@@ -37,6 +42,16 @@ def _parse_version(path: Path) -> str | None:
     """Extract version string from a scitex-v*.sif filename."""
     m = _VERSION_RE.match(path.name)
     return m.group(1) if m else None
+
+
+def _version_key(version: str) -> tuple:
+    """Sort key: 1.9 < 1.10 < 2.0rc1 < 2.0 < 2.0-2."""
+    release, rest = re.match(r"(\d+(?:\.\d+)*)?(.*)", version).groups()
+    before = re.match(r"[-_.]?(dev|a|b|c|alpha|beta|pre|preview|rc)\d*\b", rest)
+    parts = [
+        (int(n), "") if n else (-1, t) for n, t in re.findall(r"(\d+)|(\D+)", rest)
+    ]
+    return [int(n) for n in (release or "0").split(".")], not before, parts
 
 
 def _versioned_sifs(containers_dir: Path) -> list[Path]:
@@ -110,8 +125,13 @@ def get_active_version(containers_dir: Path) -> str | None:
     if not link.is_symlink():
         return None
 
-    target = link.resolve()
-    return _parse_version(target)
+    # The version file can itself be a link into another store, so the last step
+    # alone does not tell the version.
+    for step in link_steps(link):
+        version = _parse_version(step)
+        if version is not None:
+            return version
+    return None
 
 
 @supports_return_as
@@ -173,7 +193,10 @@ def rollback(
     containers_dir: Path,
     use_sudo: bool = False,
 ) -> str:
-    """Switch to the version before the current one (by modification time).
+    """Switch to the next lower version than the current one.
+
+    The version number decides, not the file date: a copy or a restore gives
+    old images new dates.
 
     Parameters
     ----------
@@ -199,7 +222,7 @@ def rollback(
         raise RuntimeError("No active version found; cannot rollback")
 
     sifs = _versioned_sifs(containers_dir)
-    versions = [_parse_version(s) for s in sifs]
+    versions = sorted((_parse_version(s) for s in sifs), key=_version_key, reverse=True)
 
     try:
         idx = versions.index(active)
@@ -217,6 +240,87 @@ def rollback(
     return previous
 
 
+_DEPLOY_COPY = """
+set -euo pipefail
+umask 022
+
+# Walk from a trusted directory. Each next name is checked while its parent
+# is still the working directory, so later operations use that directory.
+cd /
+if (( EUID == 0 )); then
+    read -r owner mode <<< "$(stat -c '%u %a' .)"
+    [[ $owner == 0 ]] && (( (8#$mode & 022) == 0 )) || exit 1
+fi
+remaining=${1#/}
+while [[ -n $remaining ]]; do
+    part=${remaining%%/*}
+    remaining=${remaining#"$part"}
+    remaining=${remaining#/}
+    [[ -n $part && $part != . ]] || continue
+    [[ $part != .. ]] || exit 1
+    if [[ ! -e ./$part && ! -L ./$part ]]; then
+        mkdir -- "./$part" || [[ -d ./$part ]]
+    fi
+    [[ -d ./$part && ! -L ./$part ]] || exit 1
+    read -r owner mode <<< "$(stat -c '%u %a' -- "./$part")"
+    [[ $owner == 0 || $owner == "$EUID" ]] || exit 1
+    if [[ -z $remaining ]]; then
+        [[ $owner == "$EUID" ]] && (( (8#$mode & 022) == 0 )) || exit 1
+    else
+        # A sticky system directory permits only the entry owner or the
+        # directory owner to replace an entry, including /tmp.
+        (( (8#$mode & 022) == 0 || (8#$mode & 01000) != 0 )) || exit 1
+    fi
+    cd -- "./$part"
+done
+
+stage=$(mktemp -d -- .scitex-deploy.XXXXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+cat > "$stage/image"
+read -r digest _ < <(sha256sum -- "$stage/image")
+[[ $digest == "$3" ]]
+chmod -- "$4" "$stage/image"
+mv -Tf -- "$stage/image" "./$2"
+if [[ $5 == yes ]]; then
+    ln -s -- "$2" "$stage/current.sif"
+    mv -Tf -- "$stage/current.sif" ./current.sif
+fi
+"""
+
+
+def _deploy_file(
+    source: Path, target_dir: Path, *, activate: bool = False, use_sudo: bool = True
+) -> None:
+    """Copy one image, then replace its destination after checking the copy."""
+    logger.info("Deploying %s to %s", source.name, target_dir)
+    try:
+        with source.open("rb", buffering=0) as image:
+            digest = hashlib.sha256()
+            while chunk := image.read(1024 * 1024):
+                digest.update(chunk)
+            image.seek(0)
+            mode = os.fstat(image.fileno()).st_mode & 0o755
+            prefix = ["sudo"] if use_sudo else []
+            subprocess.run(
+                [
+                    *prefix,
+                    "/bin/bash",
+                    "-c",
+                    _DEPLOY_COPY,
+                    "scitex-container deploy",
+                    os.path.abspath(target_dir),
+                    source.name,
+                    digest.hexdigest(),
+                    f"{mode:o}",
+                    "yes" if activate else "no",
+                ],
+                stdin=image,
+                check=True,
+            )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError(f"Could not deploy {source.name} to {target_dir}") from exc
+
+
 @supports_return_as
 def deploy(
     source_dir: Path,
@@ -226,7 +330,9 @@ def deploy(
 
     Copies the currently active ``scitex-v*.sif`` and the latest
     ``scitex-base-v*.sif`` to *target_dir*, then recreates the
-    ``current.sif`` symlink there. Uses sudo for the copy.
+    ``current.sif`` symlink there. Uses sudo for the copy. An image that is
+    already there stays in place until the new copy is complete and checked.
+    The target must be owned by root and writable only by its owner.
 
     Parameters
     ----------
@@ -259,26 +365,10 @@ def deploy(
         reverse=True,
     )
 
-    subprocess.run(
-        ["sudo", "mkdir", "-p", str(target_dir)],
-        check=True,
-    )
-
-    logger.info("Deploying %s to %s", active_sif.name, target_dir)
-    subprocess.run(
-        ["sudo", "cp", str(active_sif), str(target_dir / active_sif.name)],
-        check=True,
-    )
-
     if base_sifs:
-        base_sif = base_sifs[0]
-        logger.info("Deploying %s to %s", base_sif.name, target_dir)
-        subprocess.run(
-            ["sudo", "cp", str(base_sif), str(target_dir / base_sif.name)],
-            check=True,
-        )
+        _deploy_file(base_sifs[0], target_dir)
 
-    switch_version(active, target_dir, use_sudo=True)
+    _deploy_file(active_sif, target_dir, activate=True)
     logger.info("Deploy complete: version %s", active)
 
 
@@ -289,8 +379,8 @@ def cleanup(
 ) -> list[Path]:
     """Remove old scitex-v*.sif files, keeping the N most recent.
 
-    Never removes the active version (current.sif target) or any
-    ``scitex-base-v*.sif`` base images.
+    Never removes the active version, any other file that a link points to, or
+    any ``scitex-base-v*.sif`` base images.
 
     Parameters
     ----------
@@ -303,23 +393,24 @@ def cleanup(
     -------
     list[Path]
         Paths of removed SIF files.
+
+    Raises
+    ------
+    ValueError
+        If ``keep`` is negative.
     """
+    if keep < 0:
+        raise ValueError(f"keep must be 0 or more, not {keep}")
     containers_dir = Path(containers_dir)
-    active = get_active_version(containers_dir)
+    linked = linked_paths(containers_dir)
     sifs = _versioned_sifs(containers_dir)
     removed: list[Path] = []
 
-    protected = set()
-    if active is not None:
-        protected.add(f"scitex-v{active}.sif")
-
     kept = 0
     for sif in sifs:
-        version = _parse_version(sif)
-        if version is None:
-            continue
-
-        if sif.name in protected:
+        link = link_to(sif, linked)
+        if link is not None:
+            logger.info("Kept %s: %s points to it", sif.name, link)
             continue
 
         if kept < keep:

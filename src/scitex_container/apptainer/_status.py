@@ -6,12 +6,14 @@
 from __future__ import annotations
 
 import hashlib
-import scitex_logging as slogging
 from datetime import datetime
 from pathlib import Path
 
+
+import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
+from ._store import recipe_hash
 from ._utils import find_containers_dir
 
 logger = slogging.getLogger(__name__)
@@ -39,12 +41,9 @@ def status(containers_dir: str | Path | None = None) -> list[dict]:
     for def_path in sorted(cdir.glob("*.def")):
         name = def_path.stem
         sif_path = def_path.with_suffix(".sif")
-        hash_file = cdir / ".def-hash"
 
         current_hash = _hash_file(def_path)
-        stored_hash = ""
-        if hash_file.exists():
-            stored_hash = hash_file.read_text().strip()
+        stored_hash = recipe_hash(sif_path)
 
         info: dict = {
             "name": name,
@@ -53,7 +52,7 @@ def status(containers_dir: str | Path | None = None) -> list[dict]:
             "sif_size": None,
             "sif_date": None,
             "hash_current": current_hash,
-            "hash_stored": stored_hash or None,
+            "hash_stored": stored_hash,
             "needs_rebuild": True,
         }
 

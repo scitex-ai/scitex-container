@@ -10,8 +10,9 @@ Usage:
 
 from __future__ import annotations
 
-import scitex_logging as slogging
 from scitex_dev import try_import_optional
+
+import scitex_logging as slogging
 
 log = slogging.getLogger(__name__)
 
@@ -364,7 +365,9 @@ def main() -> None:
     if not FASTMCP_AVAILABLE:
         import sys
 
+        log.error("=" * 60)
         log.error("fastmcp is required: pip install 'scitex-container[mcp]'")
+        log.error("=" * 60)
         sys.exit(1)
 
     mcp.run(transport="stdio")

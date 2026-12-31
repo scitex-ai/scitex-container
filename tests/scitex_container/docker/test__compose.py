@@ -91,6 +91,29 @@ class TestFindComposeFile:
         with ctx:
             _compose._find_compose_file(env="__none__", project_dir=chdir_isolated)
 
+    def test_given_project_dir_is_the_only_place_searched(self, chdir_isolated):
+        # Arrange
+        (chdir_isolated / "docker-compose.yml").write_text("services: {}\n")
+        named = chdir_isolated.parent / "named"
+        named.mkdir()
+        ctx = pytest.raises(FileNotFoundError, match="named")
+        # Act
+        # Assert
+        with ctx:
+            _compose._find_compose_file(env="dev", project_dir=named)
+
+    def test_without_project_dir_the_folders_above_are_searched(self, chdir_isolated):
+        # Arrange
+        target = chdir_isolated / "docker-compose.yml"
+        target.write_text("services: {}\n")
+        below = chdir_isolated / "below"
+        below.mkdir()
+        os.chdir(below)
+        # Act
+        result = _compose._find_compose_file(env="dev", project_dir=None)
+        # Assert
+        assert result == target.resolve()
+
 
 # ---------------------------------------------------------------------------
 # Public API smoke

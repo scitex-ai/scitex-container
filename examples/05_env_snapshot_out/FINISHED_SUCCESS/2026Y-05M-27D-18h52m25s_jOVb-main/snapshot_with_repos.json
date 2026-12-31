@@ -14,10 +14,10 @@
   },
   "dev_repos": [
     {
-      "name": "work",
-      "path": "/work",
-      "commit": "753d4a7638dc79530a2ec711782579c21d47aaa1",
-      "branch": "develop",
+      "name": "example-repo",
+      "path": "/workspace/example-repo",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "branch": "main",
       "dirty": false
     }
   ],

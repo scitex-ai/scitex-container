@@ -22,6 +22,8 @@ The on-disk ``.lock`` format is a single text file with section headers
 so a human can read it and ``compare_locks`` can parse it back::
 
     # scitex-container lock
+    [metadata]
+    pip_executable=/opt/example-venv/bin/pip
     [pip]
     numpy==2.1.0
     ...
@@ -35,19 +37,21 @@ so a human can read it and ``compare_locks`` can parse it back::
 from __future__ import annotations
 
 import json
-import scitex_logging as slogging
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+
+import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
 from ._utils import detect_container_cmd
 
 logger = slogging.getLogger(__name__)
 
-_SECTIONS = ("pip", "dpkg", "node")
+_SECTIONS = ("metadata", "pip", "dpkg", "node")
 
 
 @dataclass
@@ -59,6 +63,7 @@ class Lock:
     version set for node globals).
     """
 
+    pip_executable: str = ""
     pip: dict[str, str] = field(default_factory=dict)
     dpkg: dict[str, str] = field(default_factory=dict)
     node: str = ""
@@ -66,6 +71,8 @@ class Lock:
     def version_set(self) -> dict[str, str]:
         """Flat ``{qualified_name: version}`` map for set comparison.
 
+        ``pip_executable`` is replay-target metadata, not installed content,
+        so it is intentionally excluded from reproducibility comparison.
         node packages are flattened from the npm JSON into
         ``node:<name> -> <version>`` entries so a node-global drift is
         caught by the same comparison as pip/dpkg.
@@ -152,7 +159,24 @@ def capture_lock(
     ------
     FileNotFoundError
         If the SIF or the container command is missing.
+    RuntimeError
+        If the image cannot be run, if a package manager in it fails, or if
+        none lists a single package. No lock file is written then: an empty
+        lock would compare as identical to another empty one.
     """
+    lock = read_image(sif_path)
+    write_lock(lock, lock_path)
+    logger.info(
+        "Captured lock: %d pip, %d dpkg, %d node packages",
+        len(lock.pip),
+        len(lock.dpkg),
+        len(_parse_node_versions(lock.node)),
+    )
+    return lock
+
+
+def read_image(sif_path: str | Path) -> Lock:
+    """The versions installed in an image. Raises like ``capture_lock``."""
     sif_path = Path(sif_path)
     if not sif_path.exists():
         raise FileNotFoundError(f"SIF not found: {sif_path}")
@@ -166,6 +190,9 @@ def capture_lock(
         pip_out = _exec_capture(cmd, sif_path, [pip_bin, "freeze"])
         if pip_out.strip():
             lock.pip = _parse_pip_freeze(pip_out)
+            lock.pip_executable = _exec_capture(
+                cmd, sif_path, ["sh", "-c", f"command -v {pip_bin}"]
+            ).strip()
             break
 
     dpkg_out = _exec_capture(
@@ -178,13 +205,8 @@ def capture_lock(
     )
     lock.node = node_out
 
-    write_lock(lock, lock_path)
-    logger.info(
-        "Captured lock: %d pip, %d dpkg, %d node packages",
-        len(lock.pip),
-        len(lock.dpkg),
-        len(_parse_node_versions(lock.node)),
-    )
+    if not lock.version_set():
+        raise RuntimeError(f"pip, dpkg and npm list no package in {sif_path}")
     return lock
 
 
@@ -197,15 +219,31 @@ def _exec_capture(cmd: str, sif_path: Path, argv: list[str]) -> str:
     ``PATH`` / ``PYTHONPATH`` / ``~/.local``, so ``pip freeze`` would
     capture the host environment and silently defeat reproducibility.
 
-    Returns the command's stdout, or ``""`` when it fails (e.g. the tool
-    is absent from this base image).
+    Returns the command's stdout, or ``""`` when the image has no such tool.
+    Raises ``RuntimeError`` when the image cannot be run or the tool fails.
     """
-    result = subprocess.run(
-        [cmd, "exec", "--cleanenv", "--no-home", str(sif_path), *argv],
-        capture_output=True,
-        text=True,
+
+    def run(argv: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [cmd, "exec", "--cleanenv", "--no-home", str(sif_path), *argv],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    result = run(argv)
+    if result.returncode == 0:
+        return result.stdout
+    # npm also exits with an error when it only has remarks on the packages.
+    if argv[0] == "npm" and _parse_node_versions(result.stdout):
+        return result.stdout
+    asked = run(["sh", "-c", f"command -v {argv[0]} >/dev/null || echo absent"])
+    if asked.returncode == 0 and asked.stdout.strip() == "absent":
+        return ""
+    raise RuntimeError(
+        f"Could not run {argv[0]} in {sif_path} (exit code {result.returncode}): "
+        f"{result.stderr.strip() or asked.stderr.strip()}"
     )
-    return result.stdout if result.returncode == 0 else ""
 
 
 @supports_return_as
@@ -214,7 +252,10 @@ def write_lock(lock: Lock, lock_path: str | Path) -> Path:
     lock_path = Path(lock_path)
     lock_path.parent.mkdir(parents=True, exist_ok=True)
 
-    lines = ["# scitex-container lock", "[pip]"]
+    lines = ["# scitex-container lock", "[metadata]"]
+    if lock.pip_executable:
+        lines.append(f"pip_executable={lock.pip_executable}")
+    lines.append("[pip]")
     for name in sorted(lock.pip):
         ver = lock.pip[name]
         lines.append(f"{name}=={ver}" if ver else name)
@@ -246,7 +287,10 @@ def read_lock(lock_path: str | Path) -> Lock:
         if m and m.group(1) in _SECTIONS:
             section = m.group(1)
             continue
-        if section == "pip":
+        if section == "metadata":
+            if stripped.startswith("pip_executable="):
+                lock.pip_executable = stripped.split("=", 1)[1].strip()
+        elif section == "pip":
             if not stripped:
                 continue
             if "==" in stripped:
@@ -320,18 +364,36 @@ def generate_locked_def(
         for pin in pins:
             stanza_lines.append(f"{pin}")
         stanza_lines.append("SCITEX_PINS")
-        # Pick the pip the base ships (pip / pip3) and add
-        # --break-system-packages only when this pip understands it
+        # Replay through the same pip environment captured from the rough
+        # image.  This matters when the recipe's runtime PATH selects a venv
+        # that Apptainer does not expose while running %post.  Older locks do
+        # not carry this metadata, so retain system pip as a safe fallback.
+        # Add --break-system-packages only when this pip understands it
         # (PEP 668 environments: Ubuntu 24.04, Debian 12, alpine 3.19+).
         # --no-deps: pin exactly the captured set without re-resolving.
+        # --ignore-installed: do not ask pip to uninstall distributions owned
+        # by the base image's package manager.  Debian/Ubuntu Python packages
+        # may have no RECORD file, so an uninstall attempt fails before the
+        # pinned wheel can be installed.  Installing the wheel alongside the
+        # distro package leaves dpkg ownership intact while the pip-installed
+        # copy takes precedence on Python's import path.
+        pip_executable = shlex.quote(lock.pip_executable)
         stanza_lines += [
-            '    _pip="$(command -v pip3 || command -v pip)"',
+            f"    _pip={pip_executable}" if pip_executable else '    _pip=""',
+            '    if [ ! -x "$_pip" ]; then',
+            '        _pip="$(command -v pip3 || command -v pip)"',
+            "    fi",
             '    _bsp=""',
-            '    if "$_pip" install --help 2>/dev/null | grep -q -- '
-            "--break-system-packages; then",
+            (
+                '    if "$_pip" install --help 2>/dev/null | grep -q -- '
+                "--break-system-packages; then"
+            ),
             '        _bsp="--break-system-packages"',
             "    fi",
-            '    "$_pip" install --no-deps $_bsp -r /tmp/scitex-pins.txt',
+            (
+                '    "$_pip" install --ignore-installed --no-deps $_bsp '
+                "-r /tmp/scitex-pins.txt"
+            ),
             "    rm -f /tmp/scitex-pins.txt",
         ]
     else:

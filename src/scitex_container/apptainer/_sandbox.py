@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
-import scitex_logging as slogging
 import subprocess
 from pathlib import Path
 
+
+import scitex_logging as slogging
 from scitex_container._compat import supports_return_as
 
 from ._utils import detect_container_cmd
@@ -106,7 +107,11 @@ def create(
 def _update_sandbox_symlink(containers_dir: Path, sandbox_dir: Path) -> None:
     """Create or update the current-sandbox symlink atomically."""
     link_path = containers_dir / "current-sandbox"
-    target_name = sandbox_dir.name
+    # A name alone is enough only for a neighbour of the link.
+    if sandbox_dir.parent.resolve() == containers_dir.resolve():
+        target_name = sandbox_dir.name
+    else:
+        target_name = str(sandbox_dir.resolve())
 
     tmp_link = containers_dir / f".current-sandbox.tmp.{id(sandbox_dir)}"
     try:

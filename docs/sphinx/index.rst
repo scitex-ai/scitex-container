@@ -16,6 +16,7 @@ Unified container management for Apptainer and Docker.
 
    cli_reference
    mcp_reference
+   network_policy
 
 .. toctree::
    :maxdepth: 2

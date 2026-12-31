@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: /home/ywatanabe/proj/scitex-container/tests/examples/test_01_list_python_apis.py
+# File: tests/examples/test_01_list_python_apis.py
 
 """Smoke test for examples/01_list_python_apis.sh.
 

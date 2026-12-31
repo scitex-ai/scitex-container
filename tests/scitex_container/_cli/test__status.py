@@ -103,6 +103,14 @@ def test_collect_status_apptainer_section_is_dict():
     assert isinstance(payload["apptainer"], dict)
 
 
+def test_collect_status_reports_instances_or_why_not():
+    # Arrange
+    # Act
+    instances = _collect_status()["instances"]
+    # Assert
+    assert isinstance(instances, list) or "error" in instances
+
+
 def test_collect_status_host_section_is_dict():
     # Arrange
     # Act
